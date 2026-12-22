@@ -51,21 +51,25 @@ var App = (function () {
   }
 
   // ---------- lessons ----------
-  function allLessons() {
+  // Lessons of a stage for this kid (some are only for one input method).
+  function lessonsOf(p, stage) {
+    return stage.lessons.filter(function (l) { return !l.scheme || l.scheme === p.scheme; });
+  }
+  function allLessons(p) {
     var list = [];
-    TYPING_STAGES.forEach(function (s) { s.lessons.forEach(function (l) { list.push(l); }); });
+    TYPING_STAGES.forEach(function (s) { list = list.concat(lessonsOf(p, s)); });
     return list;
   }
   function starsOf(p, lessonId) { return (p.stars && p.stars[lessonId]) || 0; }
   function isUnlocked(p, lesson) {
-    var list = allLessons(), i = list.indexOf(lesson);
-    return i === 0 || starsOf(p, list[i - 1].id) >= 1;
+    var list = allLessons(p), i = list.indexOf(lesson);
+    return p.openAll || i === 0 || starsOf(p, lesson.id) >= 1 || starsOf(p, list[i - 1].id) >= 1;
   }
   function totalStars(p) {
     return Object.keys(p.stars || {}).reduce(function (n, k) { return n + p.stars[k]; }, 0);
   }
   function stageDone(p, stage) {
-    return stage.lessons.length > 0 && stage.lessons.every(function (l) { return starsOf(p, l.id) >= 1; });
+    return stage.lessons.length > 0 && lessonsOf(p, stage).every(function (l) { return starsOf(p, l.id) >= 1; });
   }
   function stars(n) {
     var html = '';
@@ -82,6 +86,8 @@ var App = (function () {
   var SCHEME_NAME = { telex: 'Telex', vni: 'VNI' };
   var editing = null;   // profile being edited, null = adding a new kid
   var formScheme = null;
+  var UNLOCKS = [[false, 'Lần lượt từng bài'], [true, 'Mở hết các bài']];
+  var formOpenAll = false;
 
   function showProfiles() {
     Typing.stop();
@@ -114,16 +120,18 @@ var App = (function () {
     editing = p;
     newFace = p ? p.face : FACES[0];
     formScheme = p ? p.scheme : null;
+    formOpenAll = !!(p && p.openAll);
     $('form-title').textContent = p ? 'Sửa thông tin bé' : 'Thêm bé mới';
     $('kid-name').value = p ? p.name : '';
     $('scheme-row').hidden = !p;
+    $('unlock-row').hidden = !p;
     $('delete-zone').hidden = !p;
     $('delete-confirm').hidden = true;
     $('btn-delete').hidden = false;
     $('btn-cancel').hidden = !data.profiles.length;
     $('btn-save').textContent = p ? 'Lưu ✔' : 'Xong ✔';
     renderFaces();
-    renderSchemes();
+    renderChoices();
     $('add-form').hidden = false;
     $('kid-name').focus();
   }
@@ -137,13 +145,18 @@ var App = (function () {
     });
   }
 
-  function renderSchemes() {
-    $('schemes').innerHTML = SCHEMES.map(function (sc, i) {
-      return '<button type="button" data-i="' + i + '" class="' + (sc[0] === formScheme ? 'on' : '') + '">' + sc[1] + '</button>';
+  // Row of buttons, one selected. options: [[value, label], ...]
+  function renderChoice(id, options, value, onPick) {
+    $(id).innerHTML = options.map(function (o, i) {
+      return '<button type="button" data-i="' + i + '" class="' + (o[0] === value ? 'on' : '') + '">' + o[1] + '</button>';
     }).join('');
-    $('schemes').querySelectorAll('button').forEach(function (b) {
-      b.onclick = function () { Sound.play('click'); formScheme = SCHEMES[b.dataset.i][0]; renderSchemes(); };
+    $(id).querySelectorAll('button').forEach(function (b) {
+      b.onclick = function () { Sound.play('click'); onPick(options[b.dataset.i][0]); renderChoices(); };
     });
+  }
+  function renderChoices() {
+    renderChoice('schemes', SCHEMES, formScheme, function (v) { formScheme = v; });
+    renderChoice('unlocks', UNLOCKS, formOpenAll, function (v) { formOpenAll = v; });
   }
 
   function saveKid(e) {
@@ -154,6 +167,7 @@ var App = (function () {
       editing.name = name;
       editing.face = newFace;
       editing.scheme = formScheme;
+      editing.openAll = formOpenAll;
       save();
       Sound.play('item');
       showProfiles();
@@ -183,6 +197,7 @@ var App = (function () {
     $('map-who').textContent = p.face + ' ' + p.name;
     $('map-stars').textContent = '⭐ ' + totalStars(p);
     var html = '';
+    var hasNow = false; // only the first lesson without stars glows
     TYPING_STAGES.forEach(function (s, si) {
       var soon = !s.lessons.length;
       html += '<div class="stage' + (soon ? ' locked' : '') + '"><h2>' +
@@ -190,9 +205,10 @@ var App = (function () {
         'Chặng ' + (si + 1) + ': ' + esc(s.name) + ' <small>' + esc(s.sub) + (soon ? ' · sắp có' : '') + '</small></h2>';
       if (!soon) {
         html += '<div class="lessons">';
-        s.lessons.forEach(function (l) {
+        lessonsOf(p, s).forEach(function (l) {
           var n = starsOf(p, l.id), open = isUnlocked(p, l);
-          var cls = !open ? 'lock' : (n ? 'done' : 'now');
+          var cls = !open ? 'lock' : (n ? 'done' : (hasNow ? 'open' : 'now'));
+          if (cls === 'now') hasNow = true;
           html += '<button class="lesson ' + cls + '" data-id="' + l.id + '"' + (open ? '' : ' disabled') + '>' +
             '<div class="dot">' + (open ? esc(l.label) : '🔒') + '</div>' +
             '<div class="t">' + esc(l.title) + '</div>' +
@@ -212,13 +228,16 @@ var App = (function () {
   }
 
   function startLesson(id) {
-    var lesson = allLessons().filter(function (l) { return l.id === id; })[0];
     var p = kid();
+    var lesson = allLessons(p).filter(function (l) { return l.id === id; })[0];
     $('practice-title').textContent = lesson.title;
     $('practice-who').textContent = p.face + ' ' + p.name;
     show('screen-practice');
     if (document.activeElement) document.activeElement.blur();
-    Typing.start(lesson, { onFinish: showResult, onSound: Sound.play });
+    Typing.start(lesson, p.scheme, {
+      onFinish: showResult, onSound: Sound.play,
+      onScheme: function (scheme) { p.scheme = scheme; save(); }
+    });
   }
 
   function showResult(r) {
@@ -241,7 +260,7 @@ var App = (function () {
     $('result-badge').hidden = !newBadge;
     $('result-badge-text').innerHTML = '<span class="ico">' + stage.icon + '</span><br>Huy hiệu mới: <b>' + esc(stage.name) + '</b>';
 
-    var list = allLessons(), next = list[list.indexOf(r.lesson) + 1];
+    var list = allLessons(p), next = list[list.indexOf(r.lesson) + 1];
     var canNext = r.stars >= 1 && next;
     $('btn-next').hidden = !canNext;
     $('btn-replay').className = 'btn ' + (canNext ? 'white' : 'green');

@@ -25,6 +25,10 @@
       <label>Kiểu gõ dấu</label>
       <div class="choice" id="schemes"></div>
     </div>
+    <div id="unlock-row">
+      <label>Mở bài (dành cho bố mẹ)</label>
+      <div class="choice" id="unlocks"></div>
+    </div>
     <p class="form-actions">
       <button class="btn white" type="button" id="btn-cancel">Huỷ</button>
       <button class="btn green" type="submit" id="btn-save">Xong ✔</button>
@@ -60,6 +64,9 @@
     <span class="pill" id="practice-who"></span>
   </div>
   <div class="words" id="words"></div>
+  <div class="echo" id="echo" hidden></div>
+  <input class="ime-box" id="ime-box" type="text" lang="vi" autocomplete="off" autocorrect="off"
+    autocapitalize="off" spellcheck="false" aria-label="Ô gõ chữ" hidden>
   <p class="hint" id="hint"></p>
   <div class="board">
     <div class="kb" id="kb"></div>
@@ -69,6 +76,7 @@
   <div class="intro" id="intro" hidden>
     <div class="intro-card">
       <p id="intro-text"></p>
+      <p class="intro-ime" id="intro-ime" hidden>Nhờ bố mẹ bật bộ gõ tiếng Việt (Telex hoặc VNI) trước nhé!</p>
       <p class="intro-go">Đặt tay xong, bấm <kbd>phím cách</kbd> để bắt đầu</p>
     </div>
   </div>
@@ -96,6 +104,7 @@
 </section>
 
 <script src="js/typing-data.js"></script>
+<script src="js/vn-text.js"></script>
 <script src="js/typing.js"></script>
 <script src="js/app.js"></script>
 </body>

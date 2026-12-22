@@ -58,6 +58,38 @@ var VnText = (function () {
     return 'wrong';
   }
 
+  var TONE_NAMES = { '\u0301': 'dấu sắc', '\u0300': 'dấu huyền', '\u0309': 'dấu hỏi',
+    '\u0303': 'dấu ngã', '\u0323': 'dấu nặng' };
+
+  function toneOf(s) { var m = s.normalize('NFD').match(TONES); return m ? m[0] : ''; }
+  function dropTone(s) { return s.normalize('NFD').replace(TONES, '').normalize('NFC'); }
+
+  // Next key to press for a single lowercase word, given the box value.
+  // Returns { key, kind, name }; kind:
+  //   'letter' - a plain letter
+  //   'mark'   - tone or modifier key (name: 'dấu sắc', 'chữ đ'...)
+  //   'space'  - word finished
+  //   'fix'    - wrong letter, key is 'Backspace'
+  function nextKey(typed, target, scheme) {
+    var t = typed.normalize('NFC'), g = target.normalize('NFC');
+    if (t === g) return { key: ' ', kind: 'space' };
+    if (!base(g).startsWith(base(t))) return { key: 'Backspace', kind: 'fix' };
+    var letters = scheme === 'vni' ? VNI : TELEX, tones = scheme === 'vni' ? TONE_VNI : TONE_TELEX;
+    var pt = dropTone(t), pg = dropTone(g);
+    for (var i = 0; i < pg.length; i++) {
+      var keys = letters[pg[i]] || pg[i];
+      if (i >= pt.length) return { key: keys[0], kind: 'letter' };
+      if (pt[i] !== pg[i]) {
+        // An unwanted modifier (e.g. "đ" for "d") cannot be fixed by a mark.
+        if (!letters[pg[i]]) return { key: 'Backspace', kind: 'fix' };
+        return { key: keys[1], kind: 'mark', name: 'chữ ' + pg[i] };
+      }
+    }
+    var tone = toneOf(g);
+    if (!tone) return { key: 'Backspace', kind: 'fix' };
+    return { key: tones[tone], kind: 'mark', name: TONE_NAMES[tone] };
+  }
+
   // Number of marks in a string (tones, â ê ô ă ơ ư, đ).
   function countMarks(s) {
     var m = s.normalize('NFD').match(/[\u0300-\u036f]/g);
@@ -81,7 +113,7 @@ var VnText = (function () {
   }
 
   return { base: base, judge: judge, telexKeys: telexKeys, vniKeys: vniKeys,
-    countMarks: countMarks, detectScheme: detectScheme };
+    countMarks: countMarks, detectScheme: detectScheme, nextKey: nextKey };
 })();
 
 if (typeof module !== 'undefined') module.exports = VnText;

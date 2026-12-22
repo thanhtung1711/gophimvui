@@ -1,7 +1,10 @@
 // ENGINE: typing practice. Virtual keyboard coloured by finger, finger hints,
 // key-by-key checking, accuracy and stars.
-// Stage-1 lessons are graded per key press (event.key / event.code), without
+// Plain lessons are graded per key press (event.key / event.code), without
 // a text box, so a Vietnamese IME that is turned on does not change letters.
+// Lessons with `ime: true` read a hidden text box filled by the computer's
+// IME and grade its value with VnText.judge; space ends each word (it also
+// makes every IME, Unikey included, start a fresh word).
 
 var Typing = (function () {
   // [label, event.code, char typed, finger, width in keys]
@@ -42,7 +45,7 @@ var Typing = (function () {
 
   var el = {};   // DOM nodes of the practice screen
   var st = null; // state of the running lesson
-  var cb = {};   // callbacks: onFinish(result), onSound(name)
+  var cb = {};   // callbacks: onFinish(result), onSound(name), onScheme(name)
 
   function $(id) { return document.getElementById(id); }
 
@@ -164,23 +167,31 @@ var Typing = (function () {
     var cur = el.words.querySelector('.cur');
     if (!cur) return;
     cur.querySelectorAll('span').forEach(function (sp, c) {
-      sp.className = c < st.pos ? 'typed' : (c === st.pos ? 'next' : '');
+      sp.className = st.ime ? imeCharClass(c) : (c < st.pos ? 'typed' : (c === st.pos ? 'next' : ''));
+    });
+  }
+
+  // Highlight the next key(s) and finger(s).
+  function pointAt(infos) {
+    el.kb.querySelectorAll('.next').forEach(function (k) { k.classList.remove('next'); });
+    el.hands.querySelectorAll('.use').forEach(function (f) { f.classList.remove('use'); });
+    infos.forEach(function (info) {
+      var k = keyEl(info.code);
+      if (k) k.classList.add('next');
+      el.hands.querySelectorAll('[data-finger="' + info.finger + '"]').forEach(function (f) { f.classList.add('use'); });
     });
   }
 
   // Next key on the virtual keyboard, finger to use, hint line.
   function renderHint() {
+    if (st.ime && st.started) return renderImeHint();
     var ch = st.started ? nextChar() : ' ';
     var info = ch != null ? BY_CHAR[ch] : null;
     var code = info ? info.code : '';
     if (code === el.lastCode) return;
     el.lastCode = code;
-    el.kb.querySelectorAll('.next').forEach(function (k) { k.classList.remove('next'); });
-    el.hands.querySelectorAll('.use').forEach(function (f) { f.classList.remove('use'); });
+    pointAt(info ? [info] : []);
     if (!info) return;
-    var k = keyEl(info.code);
-    if (k) k.classList.add('next');
-    el.hands.querySelectorAll('[data-finger="' + info.finger + '"]').forEach(function (f) { f.classList.add('use'); });
     el.hint.innerHTML = st.started
       ? 'Gõ <kbd>' + esc(info.label || 'phím cách') + '</kbd> bằng <b>' + FINGER_NAMES[info.finger] + '</b>'
       : '';
@@ -190,8 +201,169 @@ var Typing = (function () {
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   }
 
+  // ---------- lessons typed through the IME ----------
+
+  // Wrong-looking values must last this long before the child is told: some
+  // IMEs show a raw key for a moment before replacing it.
+  var SETTLE_MS = 130;
+
+  function imeCharClass(c) {
+    var want = st.items[st.i], got = st.value;
+    if (c < got.length && VnText.base(got[c]) === VnText.base(want[c])) {
+      return got[c] === want[c] ? 'typed' : 'nomark';
+    }
+    return c === got.length ? 'next' : '';
+  }
+
+  function renderEcho(msg) {
+    el.echo.classList.toggle('msg', !!msg);
+    if (msg) el.echo.innerHTML = msg;
+    else el.echo.textContent = st.value;
+  }
+
+  function kbd(info) { return '<kbd>' + esc(info.label || 'phím cách') + '</kbd>'; }
+
+  function renderImeHint() {
+    var word = st.items[st.i];
+    // Input method not known yet: point at both the Telex and the VNI key.
+    var steps = (st.scheme ? [st.scheme] : ['telex', 'vni']).map(function (s) {
+      return VnText.nextKey(st.value, word, s);
+    });
+    var infos = [];
+    steps.forEach(function (s) {
+      var info = BY_CHAR[s.key] || BY_CODE[s.key];
+      if (infos.indexOf(info) < 0) infos.push(info);
+    });
+    pointAt(infos);
+    var kind = steps[0].kind;
+    if (kind === 'space') el.hint.innerHTML = 'Đúng rồi! Bấm ' + kbd(infos[0]);
+    else if (kind === 'fix') el.hint.innerHTML = 'Bấm ' + kbd(infos[0]) + ' để xoá rồi gõ lại nhé';
+    else if (kind === 'letter') {
+      el.hint.innerHTML = 'Gõ ' + kbd(infos[0]) + ' bằng <b>' + FINGER_NAMES[infos[0].finger] + '</b>';
+    } else {
+      var name = steps[0].name;
+      el.hint.innerHTML = '<b>' + name[0].toUpperCase() + name.slice(1) + '</b>: gõ ' + infos.map(kbd).join(' hoặc ') +
+        (infos.length === 1 ? ' bằng <b>' + FINGER_NAMES[infos[0].finger] + '</b>' : '');
+    }
+  }
+
+  function shakeWord() {
+    anim(el.words.querySelector('.cur'), [{ transform: 'translateX(0)' }, { transform: 'translateX(-10px)' },
+      { transform: 'translateX(8px)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(0)' }],
+      { duration: 360, easing: 'ease-in-out' });
+  }
+
+  // One mistake per slip: not counted again until the value is good again.
+  function countMistake() {
+    if (st.slip) return;
+    st.slip = true;
+    st.wrong++;
+    var word = st.items[st.i];
+    st.errors[word] = (st.errors[word] || 0) + 1;
+  }
+
+  function imeOffMsg() {
+    var other = /[0-9]/.test(st.value) ? 'phím chữ' : 'phím số';
+    return 'Dấu chưa hiện ra. Xoá đi rồi thử bỏ dấu bằng ' + other + ', hoặc nhờ bố mẹ bật bộ gõ tiếng Việt nhé!';
+  }
+
+  function clearBox() {
+    el.box.value = '';
+    st.value = '';
+    st.code = '';
+  }
+
+  function onInput(e) {
+    if (!st || !st.started) return;
+    var raw = el.box.value.normalize('NFC').toLowerCase();
+    var cut = raw.search(/\s/);
+    if (cut >= 0) {
+      // Clearing the box in the middle of a composition confuses the IME;
+      // compositionend calls this function again.
+      if (!e.isComposing) endWord(raw.slice(0, cut));
+      return;
+    }
+    if (raw === st.value) return;
+
+    var scheme = VnText.detectScheme(st.value, raw, st.code);
+    if (scheme && scheme !== st.scheme) {
+      st.scheme = scheme;
+      cb.onScheme(scheme);
+    }
+    var code = st.code, grew = raw.length >= st.value.length;
+    st.code = '';
+    st.value = raw;
+    if (!st.t0) st.t0 = Date.now();
+    clearTimeout(st.timer);
+    renderEcho();
+    renderChars();
+
+    var state = VnText.judge(raw, st.items[st.i]);
+    if (state === 'wrong' || state === 'imeOff') {
+      st.timer = setTimeout(function () {
+        if (state === 'wrong') countMistake();
+        else renderEcho(imeOffMsg());
+        if (grew) { cb.onSound('bad'); flashKey(code, false); shakeWord(); }
+        renderHint();
+      }, SETTLE_MS);
+      return;
+    }
+    st.slip = false;
+    if (grew) { cb.onSound('good'); flashKey(code, true); }
+    renderHint();
+  }
+
+  // Space pressed: grade the word.
+  function endWord(raw) {
+    clearTimeout(st.timer);
+    var word = st.items[st.i];
+    st.value = raw;
+    if (!raw) { clearBox(); return; }
+    var state = VnText.judge(raw, word);
+    if (state === 'done') {
+      st.correct += (st.scheme === 'vni' ? VnText.vniKeys(word) : VnText.telexKeys(word)).length;
+      st.slip = false;
+      st.i++;
+      clearBox();
+      renderEcho();
+      if (st.i >= st.items.length) return finish();
+      cb.onSound('item');
+      renderWords();
+    } else {
+      var msg;
+      if (state === 'imeOff') msg = imeOffMsg();
+      else {
+        countMistake();
+        msg = (state === 'marks' ? 'Chưa đúng dấu rồi' : state === 'typing' ? 'Còn thiếu chữ rồi' : 'Nhầm chữ rồi') +
+          ', mình gõ lại nhé!';
+      }
+      st.slip = false;
+      clearBox();
+      renderEcho(msg);
+      renderChars();
+      cb.onSound('bad');
+      shakeWord();
+    }
+    renderHint();
+  }
+
+  // Keep the hidden box focused while practising.
+  function focusBox() {
+    if (st && st.ime && st.started) el.box.focus({ preventScroll: true });
+  }
+  function onBoxBlur() { setTimeout(focusBox, 0); }
+
   function onKeyDown(e) {
     if (!st || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (st.ime && st.started) {
+      // The box receives the text; here only note which real key was used.
+      if (e.repeat && e.code !== 'Backspace' || e.key === 'Tab' || e.key === 'Enter') { e.preventDefault(); return; }
+      if (e.code) st.code = e.code;
+      var held = keyEl(e.code);
+      if (held) held.classList.add('down');
+      focusBox();
+      return;
+    }
     var info = BY_CODE[e.code];
     var ch = charOf(e);
     if (info) e.preventDefault(); // no page scroll / quick find while typing
@@ -205,6 +377,7 @@ var Typing = (function () {
         hideIntro();
         cb.onSound('item');
         renderHint();
+        focusBox();
       }
       return;
     }
@@ -238,9 +411,7 @@ var Typing = (function () {
       st.errors[want] = (st.errors[want] || 0) + 1;
       cb.onSound('bad');
       flashKey(e.code, false);
-      anim(el.words.querySelector('.cur'), [{ transform: 'translateX(0)' }, { transform: 'translateX(-10px)' },
-        { transform: 'translateX(8px)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(0)' }],
-        { duration: 360, easing: 'ease-in-out' });
+      shakeWord();
     }
   }
 
@@ -273,33 +444,62 @@ var Typing = (function () {
     cb.onFinish(result);
   }
 
-  function start(lesson, callbacks) {
+  function start(lesson, scheme, callbacks) {
+    stop();
     cb = callbacks;
     el = {
       kb: $('kb'), hands: $('hands'), words: $('words'), hint: $('hint'),
-      bar: $('practice-bar'), intro: $('intro'), introText: $('intro-text')
+      bar: $('practice-bar'), intro: $('intro'), introText: $('intro-text'),
+      introIme: $('intro-ime'), echo: $('echo'), box: $('ime-box')
     };
-    var items = lesson.text.split(/\s+/).filter(Boolean);
+    var items = lesson.text.normalize('NFC').split(/\s+/).filter(Boolean);
     var chars = [' '];
-    items.join('').split('').forEach(function (c) { if (chars.indexOf(c) < 0) chars.push(c); });
+    var keys = items.join('');
+    if (lesson.ime) {
+      keys = (scheme === 'vni' ? '' : VnText.telexKeys(items.join(' '))) +
+        (scheme === 'telex' ? '' : VnText.vniKeys(items.join(' ')));
+    }
+    keys.split('').forEach(function (c) { if (chars.indexOf(c) < 0) chars.push(c); });
 
-    st = { lesson: lesson, items: items, i: 0, pos: 0, correct: 0, wrong: 0, errors: {}, t0: 0, started: false };
+    st = { lesson: lesson, items: items, i: 0, pos: 0, correct: 0, wrong: 0, errors: {}, t0: 0, started: false,
+      // IME lessons: box value, real key since the last input event, mistake already counted
+      ime: !!lesson.ime, scheme: scheme, value: '', code: '', slip: false, timer: 0 };
     buildKeyboard(chars);
     buildHands();
     el.introText.textContent = lesson.intro;
+    el.introIme.hidden = !st.ime;
     el.intro.hidden = false;
+    el.lastCode = null;
+    el.echo.hidden = !st.ime;
+    el.box.hidden = !st.ime;
+    clearBox();
+    renderEcho();
     el.hint.innerHTML = '';
     el.words.innerHTML = '';
     renderWords();
     renderHint();
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('keyup', onKeyUp);
+    if (st.ime) {
+      el.box.addEventListener('input', onInput);
+      el.box.addEventListener('compositionend', onInput);
+      el.box.addEventListener('blur', onBoxBlur);
+      window.addEventListener('focus', focusBox);
+    }
   }
 
   function stop() {
     document.removeEventListener('keydown', onKeyDown);
     document.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('focus', focusBox);
+    if (st) clearTimeout(st.timer);
     st = null;
+    if (el.box) {
+      el.box.removeEventListener('input', onInput);
+      el.box.removeEventListener('compositionend', onInput);
+      el.box.removeEventListener('blur', onBoxBlur);
+      el.box.blur();
+    }
   }
 
   return { start: start, stop: stop };
