@@ -43,6 +43,9 @@ var Typing = (function () {
     });
   });
 
+  // Characters typed with Shift that are not capital letters.
+  var SHIFTED = { '?': '/', '!': '1' };
+
   var el = {};   // DOM nodes of the practice screen
   var st = null; // state of the running lesson
   var cb = {};   // callbacks: onFinish(result), onSound(name), onScheme(name)
@@ -60,7 +63,7 @@ var Typing = (function () {
         var info = BY_CODE[k[1]];
         var d = document.createElement('div');
         d.className = 'key f-' + info.finger;
-        if (!info.ch || activeChars.indexOf(info.ch) < 0) d.classList.add('dim');
+        if (activeChars.indexOf(info.ch || info.label) < 0) d.classList.add('dim');
         if (info.code === 'KeyF' || info.code === 'KeyJ') d.classList.add('bump');
         if (info.w) {
           d.style.width = 'calc(var(--k) * ' + info.w + ' + var(--g) * ' + (info.w - 1) + ')';
@@ -132,12 +135,17 @@ var Typing = (function () {
   // Rebuilt only when an item is finished; items then glide to their new
   // place (FLIP: measure before, rebuild, animate from the old position).
   function renderWords() {
+    while (st.draw && st.items.length < st.i + 8) st.items.push(st.draw());
     var before = {};
     el.words.querySelectorAll('[data-i]').forEach(function (n) {
       before[n.dataset.i] = n.getBoundingClientRect();
     });
     var html = '';
     var from = Math.max(0, st.i - 2), to = Math.min(st.items.length, st.i + 5);
+    if (st.lineOf) { // sentences: show the whole current line
+      from = st.lineOf.indexOf(st.lineOf[st.i]);
+      to = st.lineOf.lastIndexOf(st.lineOf[st.i]) + 1;
+    }
     for (var n = from; n < to; n++) {
       var item = st.items[n];
       var cls = n < st.i ? 'w ok' : (n === st.i ? 'w cur' : 'w');
@@ -158,7 +166,7 @@ var Typing = (function () {
           { duration: 320, easing: EASE });
       }
     });
-    el.bar.style.width = (100 * st.i / st.items.length) + '%';
+    if (!st.limit) el.bar.style.width = (100 * st.i / st.items.length) + '%';
     renderChars();
   }
 
@@ -209,10 +217,10 @@ var Typing = (function () {
 
   function imeCharClass(c) {
     var want = st.items[st.i], got = st.value;
-    if (c < got.length && VnText.base(got[c]) === VnText.base(want[c])) {
-      return got[c] === want[c] ? 'typed' : 'nomark';
-    }
-    return c === got.length ? 'next' : '';
+    var good = 0; // letters right so far; a wrong letter stays the "next" one
+    while (good < got.length && good < want.length && VnText.base(got[good]) === VnText.base(want[good])) good++;
+    if (c < good) return got[c] === want[c] ? 'typed' : 'nomark';
+    return c === good ? 'next' : '';
   }
 
   function renderEcho(msg) {
@@ -231,14 +239,18 @@ var Typing = (function () {
     });
     var infos = [];
     steps.forEach(function (s) {
-      var info = BY_CHAR[s.key] || BY_CODE[s.key];
+      var info = BY_CHAR[SHIFTED[s.key] || s.key] || BY_CODE[s.key];
       if (infos.indexOf(info) < 0) infos.push(info);
     });
-    pointAt(infos);
+    // Shift is held by the other hand.
+    var shift = steps[0].shift ? BY_CODE[infos[0].finger[0] === 'l' ? 'ShiftRight' : 'ShiftLeft'] : null;
+    pointAt(shift ? infos.concat(shift) : infos);
     var kind = steps[0].kind;
     if (kind === 'space') el.hint.innerHTML = 'Đúng rồi! Bấm ' + kbd(infos[0]);
     else if (kind === 'fix') el.hint.innerHTML = 'Bấm ' + kbd(infos[0]) + ' để xoá rồi gõ lại nhé';
-    else if (kind === 'letter') {
+    else if (shift) {
+      el.hint.innerHTML = 'Giữ ' + kbd(shift) + ' bằng <b>' + FINGER_NAMES[shift.finger] + '</b>, rồi gõ ' + kbd(infos[0]);
+    } else if (kind === 'letter') {
       el.hint.innerHTML = 'Gõ ' + kbd(infos[0]) + ' bằng <b>' + FINGER_NAMES[infos[0].finger] + '</b>';
     } else {
       var name = steps[0].name;
@@ -267,6 +279,18 @@ var Typing = (function () {
     return 'Dấu chưa hiện ra. Xoá đi rồi thử bỏ dấu bằng ' + other + ', hoặc nhờ bố mẹ bật bộ gõ tiếng Việt nhé!';
   }
 
+  // Message when only the case is wrong ('' otherwise).
+  function caseMsg(raw, word) {
+    if (VnText.judge(raw.toLowerCase(), word.toLowerCase()) === 'wrong') return '';
+    for (var i = 0; i < raw.length; i++) {
+      if (VnText.base(raw[i]) !== VnText.base(word[i])) {
+        return word[i] !== word[i].toLowerCase() ? 'Chữ này viết hoa, nhớ giữ phím Shift nhé!'
+          : 'Chữ này viết thường, thả Shift hoặc tắt Caps Lock nhé!';
+      }
+    }
+    return '';
+  }
+
   function clearBox() {
     el.box.value = '';
     st.value = '';
@@ -275,7 +299,8 @@ var Typing = (function () {
 
   function onInput(e) {
     if (!st || !st.started) return;
-    var raw = el.box.value.normalize('NFC').toLowerCase();
+    var raw = el.box.value.normalize('NFC');
+    if (!st.caps) raw = raw.toLowerCase(); // Caps Lock does not matter here
     var cut = raw.search(/\s/);
     if (cut >= 0) {
       // Clearing the box in the middle of a composition confuses the IME;
@@ -301,7 +326,10 @@ var Typing = (function () {
     var state = VnText.judge(raw, st.items[st.i]);
     if (state === 'wrong' || state === 'imeOff') {
       st.timer = setTimeout(function () {
-        if (state === 'wrong') countMistake();
+        if (state === 'wrong') {
+          countMistake();
+          renderEcho(caseMsg(raw, st.items[st.i]));
+        }
         else renderEcho(imeOffMsg());
         if (grew) { cb.onSound('bad'); flashKey(code, false); shakeWord(); }
         renderHint();
@@ -326,7 +354,7 @@ var Typing = (function () {
       st.i++;
       clearBox();
       renderEcho();
-      if (st.i >= st.items.length) return finish();
+      if (lessonOver()) return finish();
       cb.onSound('item');
       renderWords();
     } else {
@@ -358,7 +386,7 @@ var Typing = (function () {
     if (st.ime && st.started) {
       // The box receives the text; here only note which real key was used.
       if (e.repeat && e.code !== 'Backspace' || e.key === 'Tab' || e.key === 'Enter') { e.preventDefault(); return; }
-      if (e.code) st.code = e.code;
+      if (e.code && e.key !== 'Shift') st.code = e.code;
       var held = keyEl(e.code);
       if (held) held.classList.add('down');
       focusBox();
@@ -396,8 +424,8 @@ var Typing = (function () {
       if (st.pos >= st.items[st.i].length) {
         st.i++;
         st.pos = 0;
-        cb.onSound(st.i >= st.items.length ? null : 'item');
-        if (st.i >= st.items.length) return finish();
+        if (lessonOver()) return finish();
+        cb.onSound('item');
         renderWords();
       } else {
         cb.onSound('good');
@@ -421,6 +449,20 @@ var Typing = (function () {
       { duration: 220, easing: 'ease-in' }).onfinish = function () { el.intro.hidden = true; };
   }
 
+  // Free practice: clock starts with the first key. When time is up the child
+  // may finish the current word (but not forever).
+  var GRACE_MS = 10000;
+  function onTick() {
+    var used = st.t0 ? Date.now() - st.t0 : 0;
+    var left = Math.max(0, Math.ceil((st.limit - used) / 1000));
+    el.clock.textContent = '⏱️ ' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2);
+    el.bar.style.width = Math.min(100, 100 * used / st.limit) + '%';
+    if (used >= st.limit + GRACE_MS) finish();
+  }
+  function lessonOver() {
+    return st.limit ? Date.now() - st.t0 >= st.limit : st.i >= st.items.length;
+  }
+
   function starsFor(acc) {
     if (acc >= 97) return 3;
     if (acc >= 90) return 2;
@@ -430,14 +472,14 @@ var Typing = (function () {
 
   function finish() {
     var total = st.correct + st.wrong;
-    var acc = total ? Math.round(100 * st.correct / total) : 100;
+    var acc = total ? Math.round(100 * st.correct / total) : 0;
     var minutes = Math.max((Date.now() - st.t0) / 60000, 1 / 60);
     var missed = Object.keys(st.errors)
       .sort(function (a, b) { return st.errors[b] - st.errors[a]; })
       .slice(0, 3);
     var result = {
       lesson: st.lesson, accuracy: acc, stars: starsFor(acc),
-      correct: st.correct, total: total, items: st.items.length,
+      correct: st.correct, total: total, items: st.i,
       perMinute: Math.round(st.correct / minutes), missed: missed
     };
     stop();
@@ -449,19 +491,29 @@ var Typing = (function () {
     cb = callbacks;
     el = {
       kb: $('kb'), hands: $('hands'), words: $('words'), hint: $('hint'),
-      bar: $('practice-bar'), intro: $('intro'), introText: $('intro-text'),
+      bar: $('practice-bar'), intro: $('intro'), introText: $('intro-text'), clock: $('practice-clock'),
       introIme: $('intro-ime'), echo: $('echo'), box: $('ime-box')
     };
-    var items = lesson.text.normalize('NFC').split(/\s+/).filter(Boolean);
-    var chars = [' '];
-    var keys = items.join('');
-    if (lesson.ime) {
-      keys = (scheme === 'vni' ? '' : VnText.telexKeys(items.join(' '))) +
-        (scheme === 'telex' ? '' : VnText.vniKeys(items.join(' ')));
+    var text = (lesson.lines ? lesson.lines.join(' ') : lesson.text).normalize('NFC');
+    // draw (free practice): function giving the next word; text is then the whole pool.
+    var items = lesson.draw ? [] : text.split(/\s+/).filter(Boolean);
+    var pool = text.split(/\s+/).join(' ');
+    var lineOf = null; // line number of each item
+    if (lesson.lines) {
+      lineOf = [];
+      lesson.lines.forEach(function (line, n) { line.split(' ').forEach(function () { lineOf.push(n); }); });
     }
-    keys.split('').forEach(function (c) { if (chars.indexOf(c) < 0) chars.push(c); });
+    var caps = text !== text.toLowerCase();
+    var chars = [' '];
+    var keys = pool.replace(/ /g, '');
+    if (lesson.ime) {
+      keys = (scheme === 'vni' ? '' : VnText.telexKeys(pool)) +
+        (scheme === 'telex' ? '' : VnText.vniKeys(pool));
+    }
+    if (caps || /[?!]/.test(keys)) chars.push('Shift');
+    keys.toLowerCase().replace(/[?!]/g, function (c) { return SHIFTED[c]; }).split('').forEach(function (c) { if (chars.indexOf(c) < 0) chars.push(c); });
 
-    st = { lesson: lesson, items: items, i: 0, pos: 0, correct: 0, wrong: 0, errors: {}, t0: 0, started: false,
+    st = { lesson: lesson, draw: lesson.draw, limit: (lesson.minutes || 0) * 60000, tick: 0, items: items, lineOf: lineOf, caps: caps, i: 0, pos: 0, correct: 0, wrong: 0, errors: {}, t0: 0, started: false,
       // IME lessons: box value, real key since the last input event, mistake already counted
       ime: !!lesson.ime, scheme: scheme, value: '', code: '', slip: false, timer: 0 };
     buildKeyboard(chars);
@@ -469,6 +521,8 @@ var Typing = (function () {
     el.introText.textContent = lesson.intro;
     el.introIme.hidden = !st.ime;
     el.intro.hidden = false;
+    el.clock.hidden = !st.limit;
+    if (st.limit) { st.tick = setInterval(onTick, 250); onTick(); }
     el.lastCode = null;
     el.echo.hidden = !st.ime;
     el.box.hidden = !st.ime;
@@ -492,7 +546,7 @@ var Typing = (function () {
     document.removeEventListener('keydown', onKeyDown);
     document.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('focus', focusBox);
-    if (st) clearTimeout(st.timer);
+    if (st) { clearTimeout(st.timer); clearInterval(st.tick); }
     st = null;
     if (el.box) {
       el.box.removeEventListener('input', onInput);

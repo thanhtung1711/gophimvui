@@ -50,9 +50,23 @@
   <div class="topbar">
     <button class="round" id="btn-home" title="Đổi bé">🏠</button>
     <span class="pill" id="map-who"></span>
-    <span class="pill right" id="map-stars"></span>
+    <button class="btn green right" id="btn-free">⏱️ Luyện tự do</button>
+    <span class="pill" id="map-stars"></span>
   </div>
   <div id="stages"></div>
+
+  <div class="modal" id="free-box" hidden>
+    <div class="form center">
+      <h2>⏱️ Luyện tự do</h2>
+      <p class="free-text" id="free-text"></p>
+      <p class="form-actions" id="free-times">
+        <button class="btn green" data-min="3">3 phút</button>
+        <button class="btn green" data-min="5">5 phút</button>
+        <button class="btn green" data-min="10">10 phút</button>
+      </p>
+      <p class="form-actions"><button class="btn white" id="btn-free-close">Đóng</button></p>
+    </div>
+  </div>
 </section>
 
 <!-- 3. Practice -->
@@ -61,6 +75,7 @@
     <button class="round" id="btn-back" title="Về bản đồ">⬅</button>
     <span class="pill" id="practice-title"></span>
     <div class="progress"><div id="practice-bar"></div></div>
+    <span class="pill clock" id="practice-clock" hidden></span>
     <span class="pill" id="practice-who"></span>
   </div>
   <div class="words" id="words"></div>

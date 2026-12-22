@@ -3,6 +3,8 @@
 // Stage:  { id, name, sub, icon, lessons: [...] }  (lessons: [] = "sắp có")
 // Lesson: { id (unique), label (on the map dot), title, intro, text }
 //   text: items separated by spaces; the child types each item in turn.
+//   lines: [...] instead of text = sentences; one line is shown at a time.
+//          Capitals and . , ! ? are allowed (ime lessons only).
 //   Default: key-by-key practice (no Vietnamese marks).
 //   ime: true    = words with marks, typed through the computer's IME; the
 //                  child presses space after each word.
@@ -142,6 +144,169 @@ var TYPING_STAGES = [
       }
     ]
   },
-  { id: 'bottom', name: 'Hàng phím dưới', sub: 'z x c v b n m', icon: '⬇️', lessons: [] },
-  { id: 'words', name: 'Từ và câu', sub: 'câu ngắn, câu đố, bài thơ', icon: '📖', lessons: [] }
+  { id: 'bottom', name: 'Hàng phím dưới', sub: 'z x c v b n m, dấu ngã', icon: '⬇️',
+    lessons: [
+      {
+        id: 'bot-vm', label: 'v m', title: 'Ngón trỏ co xuống',
+        intro: 'Ngón trỏ trái co xuống V, ngón trỏ phải co xuống M. Gõ xong về lại F và J nhé.',
+        text: 'f v f v j m j m fv jm vf mj vm mv me home move love live time movie river summer'
+      },
+      {
+        id: 'bot-bn', label: 'b n', title: 'Ngón trỏ với chéo',
+        intro: 'Ngón trỏ trái với chéo xuống B, ngón trỏ phải co xuống N.',
+        text: 'f b f b j n j n fb jn bf nj bn nb sun moon rain blue green number rabbit banana balloon'
+      },
+      {
+        id: 'bot-c', label: 'c ,', title: 'Ngón giữa co xuống',
+        intro: 'Ngón giữa trái co xuống C, ngón giữa phải co xuống phím , (dấu phẩy).',
+        text: 'd c d c k , k , dc k, cd ,k cat, car, ice, duck, nice, music, cream, clock, circle'
+      },
+      {
+        id: 'bot-xz', label: 'x z .', title: 'Áp út và út xuống',
+        intro: 'Ngón áp út trái co xuống X, ngón út trái co xuống Z, ngón áp út phải co xuống phím . (dấu chấm).',
+        text: 's x a z s x a z l . l . az l. fox. box. zoo. six. taxi. next. zebra. puzzle.'
+      },
+      {
+        id: 'bot-words', label: 'từ', title: 'Ghép thành từ', ime: true,
+        intro: 'Bây giờ có đủ chữ cái rồi! Gõ chữ trước, bỏ dấu sau, rồi bấm phím cách.',
+        text: 'mẹ mẹ bà bà cá cá mèo cún vịt bò bé nón vở bút cam xe mận sen'
+      },
+      {
+        id: 'bot-digits', label: '4', title: 'Phím số 4', scheme: 'vni',
+        intro: 'Phím số 4 là dấu ngã. Ngón trỏ trái với lên gõ 4 nhé.',
+        text: '4 4 3 4 5 4 34 45 14 24 a4 e4 o4 u4 i4 mu4 ve4 vo4 go64 su7a4'
+      },
+      {
+        id: 'bot-nga', label: 'õ', title: 'Dấu ngã', ime: true,
+        intro: 'Dấu ngã uốn lượn như con sóng nhỏ. Gõ chữ trước, bỏ dấu sau nhé.',
+        text: 'mũ mũ vẽ vẽ sữa sữa đũa gỗ võ vẫy muỗi bão chữ chỗ nữa mỡ dễ cũ'
+      },
+      {
+        id: 'bot-ng', label: 'ng nh', title: 'Chữ ghép', ime: true,
+        intro: 'Có những chữ cái hay đi với nhau: ng, nh, ch, kh, th, tr. Gõ liền tay nhé.',
+        text: 'nhà nhà nghe nghe bánh bánh ong ngô nhanh chanh xanh không trăng sóng chăn thích tranh cánh'
+      },
+      {
+        id: 'bot-uo', label: 'ươ', title: 'Vần ươ', ime: true,
+        intro: 'Vần ươ có hai chữ mang râu. Nhìn gợi ý, làm từng chữ một.',
+        text: 'nước nước vườn vườn đường đường trường mượn gương hương thương sương tường cười người lưới'
+      },
+      {
+        id: 'bot-review', label: '⭐', title: 'Ôn cả bàn phím', ime: true,
+        intro: 'Con đã học hết các phím chữ rồi! Ôn lại tất cả nào.',
+        text: 'mẹ bé nhà vườn mèo sữa bánh mũ vẽ trường chăm ngoan bạn vui nước xanh trăng sao mưa nắng'
+      }
+    ]
+  },
+  { id: 'words', name: 'Từ và câu', sub: 'câu ngắn, câu đố, bài thơ', icon: '📖',
+    // All sentences, riddles and the poem are written for this game.
+    lessons: [
+      {
+        id: 'sent-shift', label: 'Aa', title: 'Phím Shift', ime: true,
+        intro: 'Muốn viết hoa: một tay giữ phím Shift, tay kia gõ chữ. Cùng gõ tên các bạn nhé!',
+        text: 'A A H H M M An An Hà Hà Lan Nam Mai Bình Sơn Hoa Đức Tú'
+      },
+      {
+        id: 'sent-pairs', label: '2 từ', title: 'Từ đôi', ime: true,
+        intro: 'Hai từ đi với nhau thành một từ mới. Gõ xong mỗi từ thì bấm phím cách.',
+        lines: [
+          'bạn bè',
+          'trường lớp',
+          'cô giáo',
+          'sách vở',
+          'ông bà',
+          'bố mẹ',
+          'mùa hè',
+          'con mèo',
+          'bánh mì',
+          'đi học'
+        ]
+      },
+      {
+        id: 'sent-home', label: '🏠', title: 'Gia đình', ime: true,
+        intro: 'Mình gõ cả câu nhé! Đầu câu viết hoa, cuối câu có dấu chấm.',
+        lines: [
+          'Mẹ nấu cơm rất ngon.',
+          'Bố đọc sách cho bé.',
+          'Bà kể chuyện cổ tích.',
+          'Cả nhà cùng ăn cơm.'
+        ]
+      },
+      {
+        id: 'sent-school', label: '🏫', title: 'Đi học', ime: true,
+        intro: 'Câu cuối có dấu chấm than: giữ Shift rồi gõ phím số 1.',
+        lines: [
+          'Em đi học rất vui.',
+          'Cô giáo dạy em viết chữ.',
+          'Các bạn cùng nhau đọc bài.',
+          'Giờ ra chơi thật là vui!'
+        ]
+      },
+      {
+        id: 'sent-animals', label: '🐰', title: 'Con vật', ime: true,
+        intro: 'Gõ câu về các con vật. Đúng trước, nhanh sau nhé!',
+        lines: [
+          'Mèo con nằm ngủ trên ghế.',
+          'Đàn vịt bơi dưới ao.',
+          'Chú thỏ trắng thích ăn cà rốt.',
+          'Gà trống gáy vang buổi sáng.'
+        ]
+      },
+      {
+        id: 'sent-riddle', label: '❓', title: 'Câu đố', ime: true,
+        intro: 'Gõ xong câu đố thì đáp án sẽ hiện ra. Dấu hỏi chấm: giữ Shift rồi gõ phím / nhé.',
+        lines: [
+          'Con gì kêu meo meo,',
+          'thích nằm sưởi nắng?',
+          'Là con mèo.',
+          'Quả gì vỏ xanh, ruột đỏ,',
+          'ăn vào ngọt mát?',
+          'Là quả dưa hấu.',
+          'Cái gì có kim mà không khâu áo?',
+          'Là cái đồng hồ.'
+        ]
+      },
+      {
+        id: 'sent-poem', label: '📜', title: 'Bài thơ', ime: true,
+        intro: 'Một bài thơ nhỏ về buổi sáng đến trường. Vừa gõ vừa đọc nhé!',
+        lines: [
+          'Mặt trời thức dậy',
+          'Gọi bé đến trường',
+          'Hàng cây ven đường',
+          'Vẫy tay chào bé.',
+          'Gió thổi rì rào',
+          'Lá hát xôn xao',
+          'Bé cười chào bạn',
+          'Cùng vào lớp nào!'
+        ]
+      },
+      {
+        id: 'sent-review', label: '⭐', title: 'Ôn từ và câu', ime: true,
+        intro: 'Bài cuối cùng rồi! Gõ thật đúng để nhận huy hiệu nhé.',
+        lines: [
+          'Hôm nay trời nắng đẹp.',
+          'Bé và mẹ ra công viên.',
+          'Hai mẹ con ngắm hoa, xem cá.',
+          'Bé gõ phím giỏi quá!',
+          'Gõ mười ngón thật là vui.'
+        ]
+      }
+    ]
+  }
 ];
+
+// Extra words for free practice. A word is used only when the kid has learned
+// all its letters and marks. Words are drawn in random order, so also avoid
+// words that turn rude next to another one.
+var PRACTICE_WORDS = [
+  'ba bạn bàn bảng bánh báo bay bắp bầu bếp biển bình bơi bưởi buồm bút',
+  'cá cam canh cây cát cầu chăm chạy chanh cháo chân chậu chén chị chín chợ chơi chú chua chuối chuồn chuột chuyện cỏ cò cốc cổng cơm cua cười',
+  'dài dép dế diều dưa dừa dứa dòng dạy đàn đèn đẹp đêm đen đi điểm đỏ đọc đũa đường đợi đủ em êm ếch',
+  'gà gạo gấu ghế gió giúp giỏi gỗ gối gương giày giấy hai hát hè hoa học hỏi hổ hồ hồng hươu hạt hương',
+  'kem kẹo kể kéo khăn khế kính kiến kim lá lạc lan lành lê lớp lớn lúa lược lửa lụa lưới',
+  'mái mây mát mắt mèo mía mít mơ mới mũ mũi mưa mua múa mùa muỗi muối mười mướp mận',
+  'nai nắng nấm nhà nhảy nhanh nho nhỏ nhớ núi nước nón nôi ngày ngủ nghe nghỉ ngọt ngoan ngựa ong ổi ông ốc',
+  'phấn phở phố phòng phượng quả quà quạt quần quê quen quýt rau răng rùa rừng rổ rồng ruộng',
+  'sách sao sáng sáo sân sen sẻ sóc sông sóng sữa sưởi sương tai tay táo tàu tập tết thơ thỏ thích thuyền thư thước tím tô tôm tôi trái trăng tranh trà tre trống trời trường trứng trưa tủ tuổi tươi tưới',
+  'vàng váy vẽ vịt vở võng voi vòi vui vườn xanh xe xinh xoài xôi xuân xương yêu yến'
+].join(' ').split(' ');

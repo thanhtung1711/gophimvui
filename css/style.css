@@ -32,6 +32,7 @@ h2 { font-size: 26px; margin: 6px 0; }
 .kid:hover { transform: translateY(-4px); }
 .kid:active { transform: translateY(2px); }
 .kid .face { font-size: 80px; line-height: 1.1; }
+.face-img { width: 1em; height: 1em; vertical-align: -0.12em; pointer-events: none; }
 .kid .name { font-size: 28px; font-weight: 800; }
 .kid .meta { font-size: 18px; color: #6a7a99; }
 .kid-wrap { position: relative; }
@@ -69,11 +70,16 @@ h2 { font-size: 26px; margin: 6px 0; }
 /* ---------- top bar ---------- */
 .topbar { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .pill { font-size: 22px; font-weight: 700; background: #fff; padding: 4px 16px; border-radius: 30px; white-space: nowrap; }
-.pill.right { margin-left: auto; }
+.pill.right, .btn.right { margin-left: auto; }
+.clock { min-width: 120px; text-align: center; font-variant-numeric: tabular-nums; }
 .round { width: 64px; height: 64px; flex: none; border-radius: 50%; border: 0; background: #fff; font-size: 28px;
   cursor: pointer; box-shadow: 0 4px 0 #c5dcef; }
 
 /* ---------- 2. Lesson map ---------- */
+/* Stays in reach while the map scrolls. */
+#screen-map .topbar { position: sticky; top: -20px; z-index: 3; background: #eaf6ff; padding: 10px 0; margin-top: -10px; }
+#screen-map > .modal { max-width: none; }
+.free-text { font-size: 22px; margin: 8px 0; }
 #screen-map > * { max-width: 1100px; margin-left: auto; margin-right: auto; }
 .stage { background: #fff; border-radius: 24px; padding: 14px 20px; margin-bottom: 16px; box-shadow: 0 6px 0 #c5dcef; }
 .stage h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

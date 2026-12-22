@@ -17,10 +17,13 @@ var VnText = (function () {
   var VNI = { 'â': 'a6', 'ê': 'e6', 'ô': 'o6', 'ă': 'a8', 'ơ': 'o7', 'ư': 'u7', 'đ': 'd9' };
   var TONE_TELEX = { '\u0301': 's', '\u0300': 'f', '\u0309': 'r', '\u0303': 'x', '\u0323': 'j' };
   var TONE_VNI = { '\u0301': '1', '\u0300': '2', '\u0309': '3', '\u0303': '4', '\u0323': '5' };
+  var PUNCT = /[.,!?;:]*$/;
   var TONES = /[\u0300\u0301\u0303\u0309\u0323]/;
 
   function rawKeys(text, letters, tones) {
-    return text.split(' ').map(function (word) {
+    return text.split(' ').map(function (full) {
+      var end = full.match(PUNCT)[0]; // the tone key comes before "." or ","
+      var word = full.slice(0, full.length - end.length);
       var out = '', tone = '';
       for (var ch of word.normalize('NFC')) {
         var parts = ch.normalize('NFD');
@@ -32,7 +35,7 @@ var VnText = (function () {
         if (letters[lower] && noTone !== lower) keys = keys[0].toUpperCase() + keys.slice(1);
         out += keys;
       }
-      return out + tone;
+      return out + tone + end;
     }).join(' ');
   }
 
@@ -64,8 +67,8 @@ var VnText = (function () {
   function toneOf(s) { var m = s.normalize('NFD').match(TONES); return m ? m[0] : ''; }
   function dropTone(s) { return s.normalize('NFD').replace(TONES, '').normalize('NFC'); }
 
-  // Next key to press for a single lowercase word, given the box value.
-  // Returns { key, kind, name }; kind:
+  // Next key to press for a single word (may end with punctuation), given the
+  // box value. Returns { key, kind, name, shift }; kind:
   //   'letter' - a plain letter
   //   'mark'   - tone or modifier key (name: 'dấu sắc', 'chữ đ'...)
   //   'space'  - word finished
@@ -76,17 +79,23 @@ var VnText = (function () {
     if (!base(g).startsWith(base(t))) return { key: 'Backspace', kind: 'fix' };
     var letters = scheme === 'vni' ? VNI : TELEX, tones = scheme === 'vni' ? TONE_VNI : TONE_TELEX;
     var pt = dropTone(t), pg = dropTone(g);
+    var bodyLen = pg.length - pg.match(PUNCT)[0].length;
     for (var i = 0; i < pg.length; i++) {
-      var keys = letters[pg[i]] || pg[i];
-      if (i >= pt.length) return { key: keys[0], kind: 'letter' };
+      var low = pg[i].toLowerCase();
+      var keys = letters[low] || low;
+      if (i >= pt.length) {
+        if (i >= bodyLen && toneOf(t) !== toneOf(g)) break; // tone first, then punctuation
+        return { key: keys[0], kind: 'letter', shift: low !== pg[i] || /[?!]/.test(low) };
+      }
       if (pt[i] !== pg[i]) {
         // An unwanted modifier (e.g. "đ" for "d") cannot be fixed by a mark.
-        if (!letters[pg[i]]) return { key: 'Backspace', kind: 'fix' };
+        if (!letters[low]) return { key: 'Backspace', kind: 'fix' };
         return { key: keys[1], kind: 'mark', name: 'chữ ' + pg[i] };
       }
     }
     var tone = toneOf(g);
-    if (!tone) return { key: 'Backspace', kind: 'fix' };
+    // IMEs cannot add a mark once punctuation has ended the word.
+    if (!tone || pt.length > bodyLen) return { key: 'Backspace', kind: 'fix' };
     return { key: tones[tone], kind: 'mark', name: TONE_NAMES[tone] };
   }
 

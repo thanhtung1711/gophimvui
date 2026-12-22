@@ -30,12 +30,19 @@ var Sound = (function () {
 
 var App = (function () {
   var KEY = 'gophimvui.v1';
-  var FACES = ['🦊', '🐼', '🐯', '🐸', '🐙', '🦄', '🐢', '🐧', '🐶', '🐱', '🐰', '🦁'];
+  // Each face has a picture in assets/images/emoji/ (file name = Unicode code point).
+  var FACES = ['🐭', '🐃', '🐯', '🐱', '🐲', '🐍', '🐴', '🐐', '🐵', '🐔', '🐶', '🐷', '🐿️', '🐘',
+    '🦊', '🐼', '🐸', '🐙', '🐢', '🐧', '🐰', '🦁'];
   var data = load();
   var newFace = FACES[0];
-
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+
+  // Picture of a face; an old profile may have a face without picture: show the emoji itself.
+  function faceHtml(f) {
+    if (FACES.indexOf(f) < 0) return esc(f);
+    return '<img class="face-img" src="assets/images/emoji/' + f.codePointAt(0).toString(16) + '.svg" alt="' + f + '" draggable="false">';
+  }
 
   // ---------- storage ----------
   function load() {
@@ -55,6 +62,7 @@ var App = (function () {
   function lessonsOf(p, stage) {
     return stage.lessons.filter(function (l) { return !l.scheme || l.scheme === p.scheme; });
   }
+  // All lessons for this kid, in playing order.
   function allLessons(p) {
     var list = [];
     TYPING_STAGES.forEach(function (s) { list = list.concat(lessonsOf(p, s)); });
@@ -66,7 +74,7 @@ var App = (function () {
     return p.openAll || i === 0 || starsOf(p, lesson.id) >= 1 || starsOf(p, list[i - 1].id) >= 1;
   }
   function totalStars(p) {
-    return Object.keys(p.stars || {}).reduce(function (n, k) { return n + p.stars[k]; }, 0);
+    return allLessons(p).reduce(function (n, l) { return n + starsOf(p, l.id); }, 0);
   }
   function stageDone(p, stage) {
     return stage.lessons.length > 0 && lessonsOf(p, stage).every(function (l) { return starsOf(p, l.id) >= 1; });
@@ -75,6 +83,80 @@ var App = (function () {
     var html = '';
     for (var i = 0; i < 3; i++) html += '<span class="star' + (i < n ? '' : ' off') + '">⭐</span>';
     return html;
+  }
+
+  // Save the stars of a finished lesson. Returns the badge won now (a stage)
+  // and the next lesson.
+  function award(p, lesson, n) {
+    var stage = TYPING_STAGES.filter(function (s) { return s.lessons.indexOf(lesson) >= 0; })[0];
+    var had = stageDone(p, stage);
+    if (n > starsOf(p, lesson.id)) p.stars[lesson.id] = n;
+    save();
+    var list = allLessons(p);
+    return { badge: !had && stageDone(p, stage) ? stage : null, next: list[list.indexOf(lesson) + 1] || null };
+  }
+  function badgeHtml(stage) {
+    return '<span class="ico">' + stage.icon + '</span><br>Huy hiệu mới: <b>' + esc(stage.name) + '</b>';
+  }
+
+  // ---------- free practice ----------
+  // Pool of items made only of what this kid has learned: words of finished
+  // lessons plus PRACTICE_WORDS spelled with learned letters and marks.
+  // Returns null when nothing is finished yet.
+  function freePool(p) {
+    var done = allLessons(p).filter(function (l) { return !l.scheme && starsOf(p, l.id) >= 1; });
+    if (!done.length && p.openAll) done = allLessons(p).filter(function (l) { return !l.scheme; });
+    if (!done.length) return null;
+    var ime = done.some(function (l) { return l.ime; }); // until then: key drills
+    var known = {}, pool = [];
+    function parts(w) { return w.normalize('NFD').split(''); }
+    function put(w) { if (pool.indexOf(w) < 0) pool.push(w); }
+    done.forEach(function (l) {
+      (l.lines ? l.lines.join(' ') : l.text).normalize('NFC').split(' ').forEach(function (item) {
+        var w = item.toLowerCase();
+        parts(w).forEach(function (c) { known[c] = true; });
+        // From sentences and names take only the letters: loose words may turn
+        // rude next to each other, names need capitals.
+        if (!!l.ime !== ime || l.lines || w !== item) return;
+        if (!ime || w.length > 1) put(w);
+      });
+    });
+    if (ime) {
+      PRACTICE_WORDS.forEach(function (w) {
+        if (parts(w).every(function (c) { return known[c]; })) put(w);
+      });
+    }
+    return { ime: ime, words: pool };
+  }
+
+  // Goes through the shuffled pool, then shuffles again; never the same twice in a row.
+  function drawer(words) {
+    var bag = [], last = null;
+    return function () {
+      if (!bag.length) bag = words.slice();
+      var i = Math.floor(Math.random() * bag.length);
+      if (bag[i] === last && bag.length > 1) i = (i + 1) % bag.length;
+      last = bag.splice(i, 1)[0];
+      return last;
+    };
+  }
+
+  function openFree() {
+    var ok = !!freePool(kid());
+    $('free-text').textContent = ok ? 'Từ ngẫu nhiên trong những phím con đã học. Con muốn luyện bao lâu?'
+      : 'Con học xong bài đầu tiên rồi mình luyện nhé!';
+    $('free-times').hidden = !ok;
+    $('free-box').hidden = false;
+  }
+
+  function startFree(minutes) {
+    var p = kid(), pool = freePool(p);
+    $('free-box').hidden = true;
+    play(p, {
+      free: true, minutes: minutes, title: 'Luyện ' + minutes + ' phút', ime: pool.ime,
+      intro: 'Cứ gõ thật đúng, không cần vội. Đồng hồ chạy khi con gõ phím đầu tiên.',
+      text: pool.words.join(' '), draw: drawer(pool.words)
+    });
   }
 
   // ---------- screens ----------
@@ -92,7 +174,7 @@ var App = (function () {
   function showProfiles() {
     Typing.stop();
     var html = data.profiles.map(function (p) {
-      return '<div class="kid-wrap"><button class="kid" data-id="' + p.id + '"><div class="face">' + p.face + '</div>' +
+      return '<div class="kid-wrap"><button class="kid" data-id="' + p.id + '"><div class="face">' + faceHtml(p.face) + '</div>' +
         '<div class="name">' + esc(p.name) + '</div><div class="meta">' +
         (p.scheme ? SCHEME_NAME[p.scheme] + ' · ' : '') + '⭐ ' + totalStars(p) + '</div></button>' +
         '<button class="kid-edit" data-edit="' + p.id + '" title="Sửa thông tin bé">✏️</button></div>';
@@ -138,10 +220,10 @@ var App = (function () {
 
   function renderFaces() {
     $('faces').innerHTML = FACES.map(function (f) {
-      return '<button type="button" class="' + (f === newFace ? 'on' : '') + '">' + f + '</button>';
+      return '<button type="button" data-face="' + f + '" class="' + (f === newFace ? 'on' : '') + '">' + faceHtml(f) + '</button>';
     }).join('');
     $('faces').querySelectorAll('button').forEach(function (b) {
-      b.onclick = function () { Sound.play('click'); newFace = b.textContent; renderFaces(); };
+      b.onclick = function () { Sound.play('click'); newFace = b.dataset.face; renderFaces(); };
     });
   }
 
@@ -194,7 +276,7 @@ var App = (function () {
     Typing.stop();
     var p = kid();
     if (!p) return showProfiles();
-    $('map-who').textContent = p.face + ' ' + p.name;
+    $('map-who').innerHTML = faceHtml(p.face) + ' ' + esc(p.name);
     $('map-stars').textContent = '⭐ ' + totalStars(p);
     var html = '';
     var hasNow = false; // only the first lesson without stars glows
@@ -205,12 +287,12 @@ var App = (function () {
         'Chặng ' + (si + 1) + ': ' + esc(s.name) + ' <small>' + esc(s.sub) + (soon ? ' · sắp có' : '') + '</small></h2>';
       if (!soon) {
         html += '<div class="lessons">';
-        lessonsOf(p, s).forEach(function (l) {
+        lessonsOf(p, s).forEach(function (l, li) {
           var n = starsOf(p, l.id), open = isUnlocked(p, l);
           var cls = !open ? 'lock' : (n ? 'done' : (hasNow ? 'open' : 'now'));
           if (cls === 'now') hasNow = true;
           html += '<button class="lesson ' + cls + '" data-id="' + l.id + '"' + (open ? '' : ' disabled') + '>' +
-            '<div class="dot">' + (open ? esc(l.label) : '🔒') + '</div>' +
+            '<div class="dot">' + (open ? esc(l.label || String(li + 1)) : '🔒') + '</div>' +
             '<div class="t">' + esc(l.title) + '</div>' +
             '<div class="s">' + (open ? stars(n) : '') + '</div></button>';
         });
@@ -229,9 +311,12 @@ var App = (function () {
 
   function startLesson(id) {
     var p = kid();
-    var lesson = allLessons(p).filter(function (l) { return l.id === id; })[0];
+    play(p, allLessons(p).filter(function (l) { return l.id === id; })[0]);
+  }
+
+  function play(p, lesson) {
     $('practice-title').textContent = lesson.title;
-    $('practice-who').textContent = p.face + ' ' + p.name;
+    $('practice-who').innerHTML = faceHtml(p.face) + ' ' + esc(p.name);
     show('screen-practice');
     if (document.activeElement) document.activeElement.blur();
     Typing.start(lesson, p.scheme, {
@@ -242,13 +327,10 @@ var App = (function () {
 
   function showResult(r) {
     var p = kid();
-    var stage = TYPING_STAGES.filter(function (s) { return s.lessons.indexOf(r.lesson) >= 0; })[0];
-    var hadBadge = stageDone(p, stage);
-    if (r.stars > starsOf(p, r.lesson.id)) p.stars[r.lesson.id] = r.stars;
-    save();
-    var newBadge = !hadBadge && stageDone(p, stage);
+    var free = r.lesson.free; // free practice: stars are shown, not saved
+    var won = free ? { badge: null, next: null } : award(p, r.lesson, r.stars), next = won.next;
 
-    var praise = ['Mình tập lại nhé!', 'Khá lắm', 'Giỏi lắm', 'Tuyệt vời'][r.stars];
+    var praise = [free ? 'Mình luyện thêm nhé!' : 'Mình tập lại nhé!', 'Khá lắm', 'Giỏi lắm', 'Tuyệt vời'][r.stars];
     $('result-stars').innerHTML = stars(r.stars);
     $('result-praise').textContent = praise + (r.stars ? ', ' + p.name + '!' : '');
     $('result-acc').textContent = r.accuracy + '%';
@@ -257,14 +339,13 @@ var App = (function () {
     $('result-missed').innerHTML = r.missed.length
       ? 'Tập thêm chút nữa: ' + r.missed.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('')
       : 'Không sai phím nào! 🎉';
-    $('result-badge').hidden = !newBadge;
-    $('result-badge-text').innerHTML = '<span class="ico">' + stage.icon + '</span><br>Huy hiệu mới: <b>' + esc(stage.name) + '</b>';
+    $('result-badge').hidden = !won.badge;
+    $('result-badge-text').innerHTML = won.badge ? badgeHtml(won.badge) : '';
 
-    var list = allLessons(p), next = list[list.indexOf(r.lesson) + 1];
     var canNext = r.stars >= 1 && next;
     $('btn-next').hidden = !canNext;
     $('btn-replay').className = 'btn ' + (canNext ? 'white' : 'green');
-    $('btn-replay').onclick = function () { startLesson(r.lesson.id); };
+    $('btn-replay').onclick = function () { if (free) startFree(r.lesson.minutes); else startLesson(r.lesson.id); };
     $('btn-next').onclick = function () { startLesson(next.id); };
     $('result-tip').textContent = canNext ? 'Bấm Enter để học bài tiếp' : 'Bấm Enter để chơi lại';
     show('screen-result');
@@ -296,6 +377,12 @@ var App = (function () {
     };
     $('btn-delete-yes').onclick = deleteKid;
     $('btn-home').onclick = function () { Sound.play('click'); showProfiles(); };
+    $('btn-free').onclick = function () { Sound.play('click'); openFree(); };
+    $('btn-free-close').onclick = function () { Sound.play('click'); $('free-box').hidden = true; };
+    $('free-box').onclick = function (e) { if (e.target === this) this.hidden = true; };
+    $('free-times').querySelectorAll('button').forEach(function (b) {
+      b.onclick = function () { Sound.play('click'); startFree(+b.dataset.min); };
+    });
     $('btn-back').onclick = function () { Sound.play('click'); showMap(); };
     $('btn-map').onclick = function () { Sound.play('click'); showMap(); };
     showProfiles();

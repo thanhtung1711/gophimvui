@@ -26,8 +26,17 @@ CASES.SCHEME_CASES.forEach(function (c) {
  ['lá', 'lá', 'vni', ' '], ['là', 'lá', 'telex', 's'], ['lo', 'lá', 'telex', 'Backspace'],
  ['d', 'đá', 'telex', 'd'], ['d', 'đá', 'vni', '9'], ['đ', 'đá', 'vni', 'a'], ['da', 'đá', 'vni', '9'],
  ['đa', 'đá', 'telex', 's'], ['đ', 'da', 'telex', 'Backspace'], ['lá', 'la', 'telex', 'Backspace'],
- ['las', 'lá', 'telex', 'Backspace'], ['tru', 'trường', 'telex', 'w'], ['trương', 'trường', 'vni', '2']
+ ['las', 'lá', 'telex', 'Backspace'], ['tru', 'trường', 'telex', 'w'], ['trương', 'trường', 'vni', '2'],
+ ['hoc', 'học.', 'telex', 'j'], ['học', 'học.', 'telex', '.'], ['hoc.', 'học.', 'telex', 'Backspace'],
+ ['học.', 'học.', 'vni', ' '], ['', 'Đức', 'telex', 'd'], ['D', 'Đức', 'vni', '9'], ['d', 'Đức', 'vni', 'Backspace'],
+ ['nắng', 'nắng?', 'vni', '?'], ['cơm', 'cơm.', 'telex', '.']
 ].forEach(function (c) { check('nextKey ' + c.join('|'), V.nextKey(c[0], c[1], c[2]).key, c[3]); });
+
+check('shift for capital', V.nextKey('', 'Bé', 'telex').shift, true);
+check('no shift', V.nextKey('B', 'Bé', 'telex').shift, false);
+check('shift for ?', V.nextKey('gì', 'gì?', 'telex').shift, true);
+check('telex keys', V.telexKeys('Đi học.'), 'Ddi hocj.');
+check('IME off before punctuation', V.judge('hocj.', 'học.'), 'imeOff');
 
 console.log((count - fails) + '/' + count + ' passed');
 process.exitCode = fails ? 1 : 0;
