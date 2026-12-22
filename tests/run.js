@@ -38,5 +38,11 @@ check('shift for ?', V.nextKey('gì', 'gì?', 'telex').shift, true);
 check('telex keys', V.telexKeys('Đi học.'), 'Ddi hocj.');
 check('IME off before punctuation', V.judge('hocj.', 'học.'), 'imeOff');
 
+check('units', V.units('Trường').join(' '), 't r u ư o ơ dấu huyền n g');
+// [box value, target, units that went wrong]
+[['la', 'lá', 'dấu sắc'], ['lả', 'lá', 'dấu sắc'], ['lad', 'lá', 'dấu sắc'], ['ló', 'lá', 'a'], ['tru', 'trường', ''],
+ ['truong', 'trường', 'ư ơ dấu huyền'], ['laa', 'la', '']
+].forEach(function (c) { check('slip ' + c.join('|'), V.slipUnits(c[0], c[1]).join(' '), c[2]); });
+
 console.log((count - fails) + '/' + count + ' passed');
 process.exitCode = fails ? 1 : 0;

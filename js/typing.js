@@ -266,12 +266,17 @@ var Typing = (function () {
   }
 
   // One mistake per slip: not counted again until the value is good again.
-  function countMistake() {
+  function countMistake(raw) {
     if (st.slip) return;
     st.slip = true;
     st.wrong++;
     var word = st.items[st.i];
     st.errors[word] = (st.errors[word] || 0) + 1;
+    tally(st.slips, VnText.slipUnits(raw, word));
+  }
+
+  function tally(counts, units) {
+    units.forEach(function (u) { counts[u] = (counts[u] || 0) + 1; });
   }
 
   function imeOffMsg() {
@@ -327,7 +332,7 @@ var Typing = (function () {
     if (state === 'wrong' || state === 'imeOff') {
       st.timer = setTimeout(function () {
         if (state === 'wrong') {
-          countMistake();
+          countMistake(raw);
           renderEcho(caseMsg(raw, st.items[st.i]));
         }
         else renderEcho(imeOffMsg());
@@ -350,6 +355,7 @@ var Typing = (function () {
     var state = VnText.judge(raw, word);
     if (state === 'done') {
       st.correct += (st.scheme === 'vni' ? VnText.vniKeys(word) : VnText.telexKeys(word)).length;
+      tally(st.used, VnText.units(word));
       st.slip = false;
       st.i++;
       clearBox();
@@ -361,7 +367,7 @@ var Typing = (function () {
       var msg;
       if (state === 'imeOff') msg = imeOffMsg();
       else {
-        countMistake();
+        countMistake(raw);
         msg = (state === 'marks' ? 'Chưa đúng dấu rồi' : state === 'typing' ? 'Còn thiếu chữ rồi' : 'Nhầm chữ rồi') +
           ', mình gõ lại nhé!';
       }
@@ -418,6 +424,7 @@ var Typing = (function () {
     var want = nextChar();
     if (ch === want) {
       st.correct++;
+      tally(st.used, [ch]);
       st.pos++;
       flashKey(e.code, true);
       var typed = el.words.querySelectorAll('.cur span')[st.pos - 1];
@@ -437,6 +444,7 @@ var Typing = (function () {
     } else {
       st.wrong++;
       st.errors[want] = (st.errors[want] || 0) + 1;
+      tally(st.slips, [want]);
       cb.onSound('bad');
       flashKey(e.code, false);
       shakeWord();
@@ -480,7 +488,8 @@ var Typing = (function () {
     var result = {
       lesson: st.lesson, accuracy: acc, stars: starsFor(acc),
       correct: st.correct, total: total, items: st.i,
-      perMinute: Math.round(st.correct / minutes), missed: missed
+      perMinute: Math.round(st.correct / minutes), missed: missed,
+      slips: st.slips, used: st.used // letters and marks (VnText.units) mistyped / typed right
     };
     stop();
     cb.onFinish(result);
@@ -513,7 +522,7 @@ var Typing = (function () {
     if (caps || /[?!]/.test(keys)) chars.push('Shift');
     keys.toLowerCase().replace(/[?!]/g, function (c) { return SHIFTED[c]; }).split('').forEach(function (c) { if (chars.indexOf(c) < 0) chars.push(c); });
 
-    st = { lesson: lesson, draw: lesson.draw, limit: (lesson.minutes || 0) * 60000, tick: 0, items: items, lineOf: lineOf, caps: caps, i: 0, pos: 0, correct: 0, wrong: 0, errors: {}, t0: 0, started: false,
+    st = { lesson: lesson, draw: lesson.draw, limit: (lesson.minutes || 0) * 60000, tick: 0, items: items, lineOf: lineOf, caps: caps, i: 0, pos: 0, correct: 0, wrong: 0, errors: {}, slips: {}, used: {}, t0: 0, started: false,
       // IME lessons: box value, real key since the last input event, mistake already counted
       ime: !!lesson.ime, scheme: scheme, value: '', code: '', slip: false, timer: 0 };
     buildKeyboard(chars);

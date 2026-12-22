@@ -99,6 +99,35 @@ var VnText = (function () {
     return { key: tones[tone], kind: 'mark', name: TONE_NAMES[tone] };
   }
 
+  // What a child has to know to type a word: its letters ('m'), letters with
+  // a hat, horn or bar ('ê', 'đ') and tones ('dấu hỏi').
+  function units(word) {
+    var out = [];
+    word.normalize('NFC').toLowerCase().split('').forEach(function (ch) {
+      var b = base(ch), plain = dropTone(ch), tone = toneOf(ch);
+      if (b !== ' ') out.push(b);
+      if (plain !== b) out.push(plain);
+      if (tone) out.push(TONE_NAMES[tone]);
+    });
+    return out;
+  }
+
+  // Which units went wrong when the box shows `typed` instead of `target`.
+  function slipUnits(typed, target) {
+    var t = typed.normalize('NFC').toLowerCase(), g = target.normalize('NFC').toLowerCase();
+    var bt = base(t), bg = base(g), out = [];
+    for (var i = 0; i < bt.length && i < bg.length; i++) if (bt[i] !== bg[i]) return [bg[i]];
+    if (bt.length < bg.length) return out; // only unfinished
+    var pt = dropTone(t), pg = dropTone(g);
+    for (i = 0; i < pg.length; i++) {
+      if (pt[i] === pg[i]) continue;
+      out.push(pg[i]);
+    }
+    var tone = toneOf(g);
+    if (tone && toneOf(t) !== tone) out.push(TONE_NAMES[tone]);
+    return out;
+  }
+
   // Number of marks in a string (tones, â ê ô ă ơ ư, đ).
   function countMarks(s) {
     var m = s.normalize('NFD').match(/[\u0300-\u036f]/g);
@@ -122,7 +151,8 @@ var VnText = (function () {
   }
 
   return { base: base, judge: judge, telexKeys: telexKeys, vniKeys: vniKeys,
-    countMarks: countMarks, detectScheme: detectScheme, nextKey: nextKey };
+    countMarks: countMarks, detectScheme: detectScheme, nextKey: nextKey,
+    units: units, slipUnits: slipUnits };
 })();
 
 if (typeof module !== 'undefined') module.exports = VnText;

@@ -129,20 +129,62 @@ var App = (function () {
     return { ime: ime, words: pool };
   }
 
+  // ---------- weak keys ----------
+  // p.weak = { unit: score }, units as in VnText.units ('m', 'ê', 'dấu hỏi').
+  // A slip adds 1, typing it right takes off a little, so a unit stays weak
+  // only while the child misses it more than about once in 9 times.
+  var WEAK_FADE = 0.12, WEAK_MAX = 8, WEAK_MIN = 2;
+
+  function learn(p, r) {
+    var weak = p.weak = p.weak || {};
+    Object.keys(r.slips).concat(Object.keys(weak)).forEach(function (u, i, all) {
+      if (all.indexOf(u) !== i) return;
+      var score = Math.min(WEAK_MAX, (weak[u] || 0) + (r.slips[u] || 0)) - WEAK_FADE * (r.used[u] || 0);
+      if (score > 0) weak[u] = Math.round(score * 100) / 100;
+      else delete weak[u];
+    });
+    save();
+  }
+
+  // The (up to 3) weakest units that these words can train.
+  function weakUnits(p, words) {
+    var weak = p.weak || {}, has = {};
+    words.forEach(function (w) { VnText.units(w).forEach(function (u) { has[u] = true; }); });
+    return Object.keys(weak).filter(function (u) { return weak[u] >= WEAK_MIN && has[u]; })
+      .sort(function (a, b) { return weak[b] - weak[a]; }).slice(0, 3);
+  }
+
   // Goes through the shuffled pool, then shuffles again; never the same twice in a row.
-  function drawer(words) {
-    var bag = [], last = null;
+  // About half of the words are picked for a weak unit (fewer when only a few words have it).
+  function drawer(words, weak) {
+    var bag = [], last = null, recent = [];
+    var lists = weak.map(function (u) {
+      return words.filter(function (w) { return VnText.units(w).indexOf(u) >= 0; });
+    });
+    function extra() {
+      if (!lists.length || Math.random() < 0.5) return null;
+      var list = lists[Math.floor(Math.random() * lists.length)].filter(function (w) { return recent.indexOf(w) < 0; });
+      return Math.random() < list.length / 6 ? list[Math.floor(Math.random() * list.length)] : null;
+    }
     return function () {
+      var w = extra() || next();
+      recent = recent.concat(w).slice(-5);
+      return last = w;
+    };
+    function next() {
       if (!bag.length) bag = words.slice();
       var i = Math.floor(Math.random() * bag.length);
       if (bag[i] === last && bag.length > 1) i = (i + 1) % bag.length;
-      last = bag.splice(i, 1)[0];
-      return last;
-    };
+      return bag.splice(i, 1)[0];
+    }
   }
 
   function openFree() {
-    var ok = !!freePool(kid());
+    var p = kid(), pool = freePool(p), ok = !!pool;
+    var weak = ok ? weakUnits(p, pool.words) : [];
+    $('free-weak').hidden = !weak.length;
+    $('free-weak').innerHTML = 'Mình sẽ gặp lại nhiều hơn: ' +
+      weak.map(function (u) { return '<span>' + esc(u) + '</span>'; }).join('');
     $('free-text').textContent = ok ? 'Từ ngẫu nhiên trong những phím con đã học. Con muốn luyện bao lâu?'
       : 'Con học xong bài đầu tiên rồi mình luyện nhé!';
     $('free-times').hidden = !ok;
@@ -155,7 +197,7 @@ var App = (function () {
     play(p, {
       free: true, minutes: minutes, title: 'Luyện ' + minutes + ' phút', ime: pool.ime,
       intro: 'Cứ gõ thật đúng, không cần vội. Đồng hồ chạy khi con gõ phím đầu tiên.',
-      text: pool.words.join(' '), draw: drawer(pool.words)
+      text: pool.words.join(' '), draw: drawer(pool.words, weakUnits(p, pool.words))
     });
   }
 
@@ -381,6 +423,7 @@ var App = (function () {
 
   function showResult(r) {
     var p = kid();
+    learn(p, r);
     var free = r.lesson.free; // free practice: stars are shown, not saved
     var won = free ? { badge: null, next: null } : award(p, r.lesson, r.stars), next = won.next;
 
