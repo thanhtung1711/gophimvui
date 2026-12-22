@@ -6,6 +6,8 @@
 //   Default: key-by-key practice (no Vietnamese marks).
 //   ime: true    = words with marks, typed through the computer's IME; the
 //                  child presses space after each word.
+//   All words must be suitable for children: no swearing or rude slang, also
+//   not as abbreviations or by reading neighbouring items together.
 //   scheme: 'vni' = lesson shown only to kids who type with VNI.
 
 var TYPING_STAGES = [
@@ -79,7 +81,67 @@ var TYPING_STAGES = [
       }
     ]
   },
-  { id: 'top', name: 'Hàng phím trên', sub: 'q w e r t y u i o p', icon: '⬆️', lessons: [] },
+  { id: 'top', name: 'Hàng phím trên', sub: 'q w e r t y u i o p, dấu hỏi', icon: '⬆️',
+    // Letters from the home and top rows only (no b c m n v x, so no dấu ngã:
+    // its Telex key x is on the bottom row).
+    lessons: [
+      {
+        id: 'top-ei', label: 'e i', title: 'Ngón giữa với lên',
+        intro: 'Ngón giữa trái với lên E, ngón giữa phải với lên I. Gõ xong nhớ về lại D và K nhé.',
+        text: 'd e d e k i k i de ki ed ik ei ie kid side like idea slide field hide ideal'
+      },
+      {
+        id: 'top-ru', label: 'r u', title: 'Ngón trỏ với lên',
+        intro: 'Ngón trỏ trái với lên R, ngón trỏ phải với lên U. Gõ xong về lại F và J.',
+        text: 'f r f r j u j u fr ju rf uj ru ur rau sau ria sir rule user fire sugar'
+      },
+      {
+        id: 'top-wo', label: 'w o', title: 'Ngón áp út với lên',
+        intro: 'Ngón áp út trái với lên W, ngón áp út phải với lên O.',
+        text: 's w s w l o o l sw lo ws ol wo ow low how wood word glow slow world flower'
+      },
+      {
+        id: 'top-qp', label: 'q p', title: 'Ngón út với lên',
+        intro: 'Ngón út trái với lên Q, ngón út phải với lên P. Hai ngón này hơi yếu, gõ từ từ thôi.',
+        text: 'a q a q ; p ; p aq ;p qa p; qp pq page equal apple paper pupil queue squid'
+      },
+      {
+        id: 'top-ty', label: 't y', title: 'Duỗi ngón trỏ lên',
+        intro: 'Ngón trỏ trái duỗi lên T, ngón trỏ phải duỗi lên Y.',
+        text: 'f t f t j y j y ft jy tf yj ty yt tay try toy tray story party today water'
+      },
+      {
+        id: 'top-words', label: 'từ', title: 'Ghép thành từ', ime: true,
+        intro: 'Giờ mình gõ từ thật nhé! Gõ chữ trước, bỏ dấu sau, rồi bấm phím cách.',
+        text: 'đi đi to tay quà quà táo tre kẹo hát đẹp gạo sáo dép lúa hoa trái'
+      },
+      {
+        id: 'top-digits', label: '3 6 7 8', title: 'Thêm phím số', scheme: 'vni',
+        intro: '6 làm mũ cho ê ô â, 7 thêm râu cho ơ ư, 8 là chữ ă, còn 3 là dấu hỏi.',
+        text: '6 7 6 7 3 8 3 8 36 78 67 38 e6 o6 a6 o7 u7 a8 a3 o63 o72 u71 a85'
+      },
+      {
+        id: 'top-hat', label: 'ê ô â', title: 'Chữ có mũ', ime: true,
+        intro: 'Ba chữ này đội mũ: ê, ô, â. Nhìn gợi ý để biết phím làm mũ nhé.',
+        text: 'ê ê ô ô â â tô kê lê đôi tôi quê hồ ghế gấu đất tết tập đố kệ'
+      },
+      {
+        id: 'top-horn', label: 'ơ ư ă', title: 'Chữ có râu và ă', ime: true,
+        intro: 'Chữ ơ, ư có thêm cái râu, còn chữ ă đội vành trăng nhỏ.',
+        text: 'ơ ơ ư ư ă ă thơ thư tư dưa dứa lớp trời đợi sắp gặp tắt đặt'
+      },
+      {
+        id: 'top-hoi', label: 'ỏ', title: 'Dấu hỏi', ime: true,
+        intro: 'Dấu hỏi giống cái móc nhỏ trên đầu chữ. Gõ chữ trước, bỏ dấu sau nhé.',
+        text: 'hổ hổ thỏ thỏ quả quả tổ rổ đủ phở hỏi kể lửa trả giỏ sẻ khỉ tủ ổi'
+      },
+      {
+        id: 'top-review', label: '⭐', title: 'Ôn hàng phím trên', ime: true,
+        intro: 'Ôn lại tất cả nào! Gõ đúng quan trọng hơn gõ nhanh.',
+        text: 'đi hổ thỏ quà táo lớp tập thơ đẹp trời ghế gấu quả ổi phở tết kẹo dứa hỏi tay'
+      }
+    ]
+  },
   { id: 'bottom', name: 'Hàng phím dưới', sub: 'z x c v b n m', icon: '⬇️', lessons: [] },
   { id: 'words', name: 'Từ và câu', sub: 'câu ngắn, câu đố, bài thơ', icon: '📖', lessons: [] }
 ];

@@ -81,7 +81,7 @@ h2 { font-size: 26px; margin: 6px 0; }
 .badge { font-size: 34px; filter: grayscale(1); opacity: .45; }
 .badge.got { filter: none; opacity: 1; }
 .stage.locked { opacity: .55; }
-.lessons { display: flex; gap: 14px; flex-wrap: wrap; }
+.lessons { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
 .lesson { width: 130px; text-align: center; border: 0; background: none; cursor: pointer; padding: 4px; }
 .lesson[disabled] { cursor: default; }
 .lesson .dot { width: 84px; height: 84px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center;

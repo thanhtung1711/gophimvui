@@ -3,8 +3,8 @@
 Tập gõ 10 ngón (có tiếng Việt có dấu) và làm quen lập trình bằng khối lệnh,
 cho trẻ tiểu học.
 
-**Trạng thái:** phần gõ phím có chặng 1 (hàng phím cơ sở) và chặng 2
-(chữ có dấu đầu tiên) chơi được.
+**Trạng thái:** phần gõ phím có chặng 1 (hàng phím cơ sở), chặng 2
+(chữ có dấu đầu tiên) và chặng 3 (hàng phím trên) chơi được.
 
 ## Chạy
 
