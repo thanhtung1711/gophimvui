@@ -1,6 +1,9 @@
 // CONTENT: typing lessons. Edit this file to add or change lessons.
 //
 // Stage:  { id, name, sub, icon, lessons: [...] }  (lessons: [] = "sắp có")
+//   game: { seconds } = "catch the fruit" at the end of the stage, with the
+//         keys or words of that stage (opens after the last lesson).
+//         words: [...] = use these instead; a pair of words is fine.
 // Lesson: { id (unique), label (on the map dot), title, intro, text }
 //   text: items separated by spaces; the child types each item in turn.
 //   lines: [...] instead of text = sentences; one line is shown at a time.
@@ -14,7 +17,7 @@
 
 var TYPING_STAGES = [
   {
-    id: 'home', name: 'Nhà của các ngón', sub: 'hàng phím cơ sở', icon: '🏡',
+    id: 'home', name: 'Nhà của các ngón', sub: 'hàng phím cơ sở', icon: '🏡', game: { seconds: 90 },
     lessons: [
       {
         id: 'home-fj', label: 'f j', title: 'Hai phím có gờ',
@@ -48,7 +51,7 @@ var TYPING_STAGES = [
       }
     ]
   },
-  { id: 'marks1', name: 'Chữ có dấu đầu tiên', sub: 'sắc, huyền, nặng và chữ đ', icon: '🎵',
+  { id: 'marks1', name: 'Chữ có dấu đầu tiên', sub: 'sắc, huyền, nặng và chữ đ', icon: '🎵', game: { seconds: 90 },
     // Only letters from stage 1 (a s d g h k l), so the marks are the new part.
     lessons: [
       {
@@ -83,7 +86,7 @@ var TYPING_STAGES = [
       }
     ]
   },
-  { id: 'top', name: 'Hàng phím trên', sub: 'q w e r t y u i o p, dấu hỏi', icon: '⬆️',
+  { id: 'top', name: 'Hàng phím trên', sub: 'q w e r t y u i o p, dấu hỏi', icon: '⬆️', game: { seconds: 90 },
     // Letters from the home and top rows only (no b c m n v x, so no dấu ngã:
     // its Telex key x is on the bottom row).
     lessons: [
@@ -144,7 +147,7 @@ var TYPING_STAGES = [
       }
     ]
   },
-  { id: 'bottom', name: 'Hàng phím dưới', sub: 'z x c v b n m, dấu ngã', icon: '⬇️',
+  { id: 'bottom', name: 'Hàng phím dưới', sub: 'z x c v b n m, dấu ngã', icon: '⬇️', game: { seconds: 90 },
     lessons: [
       {
         id: 'bot-vm', label: 'v m', title: 'Ngón trỏ co xuống',
@@ -199,6 +202,14 @@ var TYPING_STAGES = [
     ]
   },
   { id: 'words', name: 'Từ và câu', sub: 'câu ngắn, câu đố, bài thơ', icon: '📖',
+    game: {
+      seconds: 120,
+      words: [
+        'bạn bè', 'trường lớp', 'cô giáo', 'sách vở', 'ông bà', 'bố mẹ', 'mùa hè', 'bánh mì', 'đi học',
+        'bút chì', 'bàn ghế', 'mặt trời', 'ngôi sao', 'gia đình', 'cây xanh', 'dòng sông', 'bông hoa',
+        'quả cam', 'xe đạp', 'áo mưa', 'đôi dép', 'con mèo', 'con thỏ', 'sân trường', 'đồng hồ', 'cầu vồng'
+      ]
+    },
     // All sentences, riddles and the poem are written for this game.
     lessons: [
       {

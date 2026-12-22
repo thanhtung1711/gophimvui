@@ -159,7 +159,52 @@ var App = (function () {
     });
   }
 
+  // ---------- catch the fruit (end of a stage) ----------
+  function gameOpen(p, stage) {
+    var list = lessonsOf(p, stage);
+    return p.openAll || starsOf(p, list[list.length - 1].id) >= 1;
+  }
+
+  // Keys of the stage, or its words when it has lessons with marks.
+  function gameItems(stage) {
+    if (stage.game.words) return { ime: true, words: stage.game.words, seconds: stage.game.seconds };
+    var ime = stage.lessons.some(function (l) { return l.ime; }), out = [];
+    stage.lessons.forEach(function (l) {
+      if (!!l.ime !== ime || l.lines || l.scheme) return;
+      l.text.normalize('NFC').split(ime ? ' ' : '').forEach(function (w) {
+        if (w !== ' ' && (!ime || w.length > 1) && out.indexOf(w) < 0) out.push(w);
+      });
+    });
+    return { ime: ime, words: out, seconds: stage.game.seconds };
+  }
+
+  function startGame(stage) {
+    var p = kid();
+    $('game-end').hidden = true;
+    show('screen-game');
+    if (document.activeElement) document.activeElement.blur();
+    Catch.start(gameItems(stage), p.scheme, faceHtml(p.face), {
+      onSound: Sound.play,
+      onScheme: function (scheme) { p.scheme = scheme; save(); },
+      onFinish: function (r) {
+        $('game-end-count').textContent = r.caught;
+        $('game-end-praise').textContent = (r.caught ? 'Giỏi lắm, ' : 'Mình thử lại nhé, ') + p.name + '!';
+        $('game-end-missed').innerHTML = r.missed.length
+          ? 'Lần sau hứng nốt: ' + r.missed.map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('')
+          : 'Không rơi quả nào! 🎉';
+        $('game-again').onclick = function () { Sound.play('click'); startGame(stage); };
+        $('game-end').hidden = false;
+        Sound.play(r.caught ? 'win' : 'soft');
+      }
+    });
+  }
+
   // ---------- screens ----------
+  function stopAll() {
+    Typing.stop();
+    Catch.stop();
+    $('game-end').hidden = true;
+  }
   function show(id) {
     document.querySelectorAll('.screen').forEach(function (s) { s.classList.toggle('on', s.id === id); });
   }
@@ -172,7 +217,7 @@ var App = (function () {
   var formOpenAll = false;
 
   function showProfiles() {
-    Typing.stop();
+    stopAll();
     var html = data.profiles.map(function (p) {
       return '<div class="kid-wrap"><button class="kid" data-id="' + p.id + '"><div class="face">' + faceHtml(p.face) + '</div>' +
         '<div class="name">' + esc(p.name) + '</div><div class="meta">' +
@@ -273,7 +318,7 @@ var App = (function () {
   }
 
   function showMap() {
-    Typing.stop();
+    stopAll();
     var p = kid();
     if (!p) return showProfiles();
     $('map-who').innerHTML = faceHtml(p.face) + ' ' + esc(p.name);
@@ -296,13 +341,22 @@ var App = (function () {
             '<div class="t">' + esc(l.title) + '</div>' +
             '<div class="s">' + (open ? stars(n) : '') + '</div></button>';
         });
+        if (s.game) {
+          var ready = gameOpen(p, s);
+          html += '<button class="lesson ' + (ready ? 'play' : 'lock') + '" data-game="' + si + '"' + (ready ? '' : ' disabled') + '>' +
+            '<div class="dot">' + (ready ? '🎮' : '🔒') + '</div><div class="t">Hứng quả</div></button>';
+        }
         html += '</div>';
       }
       html += '</div>';
     });
     $('stages').innerHTML = html;
     $('stages').querySelectorAll('.lesson:not([disabled])').forEach(function (b) {
-      b.onclick = function () { Sound.play('click'); startLesson(b.dataset.id); };
+      b.onclick = function () {
+        Sound.play('click');
+        if (b.dataset.game) startGame(TYPING_STAGES[b.dataset.game]);
+        else startLesson(b.dataset.id);
+      };
     });
     show('screen-map');
     var now = $('stages').querySelector('.lesson.now');
@@ -383,6 +437,8 @@ var App = (function () {
     $('free-times').querySelectorAll('button').forEach(function (b) {
       b.onclick = function () { Sound.play('click'); startFree(+b.dataset.min); };
     });
+    $('btn-game-back').onclick = function () { Sound.play('click'); showMap(); };
+    $('game-map').onclick = function () { Sound.play('click'); showMap(); };
     $('btn-back').onclick = function () { Sound.play('click'); showMap(); };
     $('btn-map').onclick = function () { Sound.play('click'); showMap(); };
     showProfiles();

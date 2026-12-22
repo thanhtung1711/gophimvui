@@ -556,5 +556,12 @@ var Typing = (function () {
     }
   }
 
-  return { start: start, stop: stop };
+  // For other games: key label and finger of a character, character of a key.
+  function keyInfo(ch) {
+    var info = BY_CHAR[ch] || BY_CODE[ch];
+    return { label: info.label, fingerName: FINGER_NAMES[info.finger] };
+  }
+  function charAt(code) { return BY_CODE[code] ? BY_CODE[code].ch : ''; }
+
+  return { start: start, stop: stop, keyInfo: keyInfo, charAt: charAt };
 })();

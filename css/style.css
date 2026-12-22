@@ -95,6 +95,7 @@ h2 { font-size: 26px; margin: 6px 0; }
 .lesson.now .dot { background: #ff9f1c; box-shadow: 0 5px 0 #d97e00; outline: 5px solid #ffe58a; animation: now-glow 1.6s ease-in-out infinite; }
 @keyframes now-glow { 50% { outline-color: #ffd23f; outline-offset: 3px; } }
 .lesson.open .dot { background: #5aa9f0; box-shadow: 0 5px 0 #3b86c9; }
+.lesson.play .dot { background: #9775fa; box-shadow: 0 5px 0 #7048e8; font-size: 38px; }
 .lesson.lock .dot { background: #c9d3e0; box-shadow: 0 5px 0 #a9b5c5; }
 .lesson:not([disabled]):hover .dot { transform: translateY(-4px) scale(1.04); }
 .lesson .t { font-size: 16px; line-height: 1.2; margin-top: 8px; }
@@ -183,6 +184,28 @@ kbd { font-family: inherit; font-weight: 800; background: #fff; border-radius: 8
 .intro-card p { margin: 4px 0; }
 .intro-ime { font-size: 18px; color: #a86400; }
 .intro-go { color: #4a5a80; font-size: 20px; }
+
+/* ---------- 5. Catch the fruit ---------- */
+#screen-game.on { display: flex; flex-direction: column; gap: 10px; overflow: hidden; position: relative; padding: 1.5vh 16px 2vh;
+  --k: clamp(30px, 7vh, 60px); }
+#screen-game .topbar { margin: 0; }
+.sky { flex: 1; min-height: 0; position: relative; overflow: hidden; border-radius: 24px;
+  background: linear-gradient(#bfe6ff, #eafaff 75%); }
+.grass { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; background: #7ccf7f; }
+.fruit { position: absolute; top: 0; display: flex; flex-direction: column; align-items: center; will-change: transform; }
+.fruit .pic { font-size: 56px; line-height: 1; }
+.fruit .word { font-size: 34px; font-weight: 800; line-height: 1.25; background: #fff; border-radius: 14px; padding: 0 14px;
+  margin-top: -6px; box-shadow: 0 3px 0 #c5dcef; }
+.fruit .word { white-space: nowrap; }
+.fruit .word .ok { color: #2f9e44; }
+.fruit.aim .word { background: #ffe58a; box-shadow: 0 3px 0 #e0b93a; }
+.fruit.caught { transition: transform .4s ease-in, opacity .12s .3s; opacity: 0; z-index: 2; }
+.fruit.landed { transition: opacity .45s; opacity: 0; }
+.catcher { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); transition: left .35s ease-out; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.catcher .who { font-size: 62px; }
+.catcher .basket { font-size: 52px; margin-top: -24px; }
+.basket-big { font-size: 80px; line-height: 1.1; }
 
 /* ---------- 4. Result ---------- */
 .result { max-width: 640px; margin: 10px auto; background: #fff; border-radius: 30px; padding: 24px; text-align: center;
