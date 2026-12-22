@@ -135,7 +135,9 @@ var App = (function () {
   // only while the child misses it more than about once in 9 times.
   var WEAK_FADE = 0.12, WEAK_MAX = 8, WEAK_MIN = 2;
 
+  // r: what was practised in a lesson, finished or not (see Typing).
   function learn(p, r) {
+    Report.add(p, r);
     var weak = p.weak = p.weak || {};
     Object.keys(r.slips).concat(Object.keys(weak)).forEach(function (u, i, all) {
       if (all.indexOf(u) !== i) return;
@@ -148,10 +150,14 @@ var App = (function () {
 
   // The (up to 3) weakest units that these words can train.
   function weakUnits(p, words) {
-    var weak = p.weak || {}, has = {};
+    var has = {};
     words.forEach(function (w) { VnText.units(w).forEach(function (u) { has[u] = true; }); });
-    return Object.keys(weak).filter(function (u) { return weak[u] >= WEAK_MIN && has[u]; })
-      .sort(function (a, b) { return weak[b] - weak[a]; }).slice(0, 3);
+    return allWeak(p).filter(function (u) { return has[u]; }).slice(0, 3);
+  }
+  function allWeak(p) {
+    var weak = p.weak || {};
+    return Object.keys(weak).filter(function (u) { return weak[u] >= WEAK_MIN; })
+      .sort(function (a, b) { return weak[b] - weak[a]; });
   }
 
   // Goes through the shuffled pool, then shuffles again; never the same twice in a row.
@@ -229,6 +235,8 @@ var App = (function () {
       onSound: Sound.play,
       onScheme: function (scheme) { p.scheme = scheme; save(); },
       onFinish: function (r) {
+        Report.add(p, r);
+        save();
         $('game-end-count').textContent = r.caught;
         $('game-end-praise').textContent = (r.caught ? 'Giỏi lắm, ' : 'Mình thử lại nhé, ') + p.name + '!';
         $('game-end-missed').innerHTML = r.missed.length
@@ -243,8 +251,10 @@ var App = (function () {
 
   // ---------- screens ----------
   function stopAll() {
-    Typing.stop();
-    Catch.stop();
+    // Left in the middle: what was done still counts.
+    var typed = Typing.stop(), played = Catch.stop(), p = kid();
+    if (p && typed) learn(p, typed);
+    if (p && played) { Report.add(p, { ms: played }); save(); }
     $('game-end').hidden = true;
   }
   function show(id) {
@@ -276,8 +286,22 @@ var App = (function () {
     });
     $('add-kid').onclick = function () { Sound.play('click'); openForm(null); };
     $('add-form').hidden = true;
+    $('btn-parents').hidden = !data.profiles.length;
     if (!data.profiles.length) openForm(null);
     show('screen-profiles');
+  }
+
+  // ---------- parents' corner ----------
+  function showParents(p) {
+    renderChoice('parent-kids', data.profiles.map(function (k) { return [k, esc(k.name)]; }), p, showParents);
+    $('parent-kids').hidden = data.profiles.length < 2;
+    $('parent-who').innerHTML = faceHtml(p.face) + ' ' + esc(p.name);
+    Report.render($('report'), p, allWeak(p).slice(0, 8), TYPING_STAGES.map(function (s, i) {
+      var list = lessonsOf(p, s);
+      return { name: 'Chặng ' + (i + 1) + ': ' + esc(s.name), all: list.length,
+        done: list.filter(function (l) { return starsOf(p, l.id) >= 1; }).length };
+    }));
+    show('screen-parents');
   }
 
   function findKid(id) {
@@ -423,7 +447,7 @@ var App = (function () {
 
   function showResult(r) {
     var p = kid();
-    learn(p, r);
+    learn(p, r.practised);
     var free = r.lesson.free; // free practice: stars are shown, not saved
     var won = free ? { badge: null, next: null } : award(p, r.lesson, r.stars), next = won.next;
 
@@ -474,6 +498,8 @@ var App = (function () {
     };
     $('btn-delete-yes').onclick = deleteKid;
     $('btn-home').onclick = function () { Sound.play('click'); showProfiles(); };
+    $('btn-parents').onclick = function () { Sound.play('click'); showParents(kid() || data.profiles[0]); };
+    $('btn-parents-back').onclick = function () { Sound.play('click'); showProfiles(); };
     $('btn-free').onclick = function () { Sound.play('click'); openFree(); };
     $('btn-free-close').onclick = function () { Sound.play('click'); $('free-box').hidden = true; };
     $('free-box').onclick = function (e) { if (e.target === this) this.hidden = true; };

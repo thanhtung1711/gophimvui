@@ -274,7 +274,7 @@ var Catch = (function () {
   }
 
   function finish() {
-    var result = { caught: st.caught, missed: st.missed.slice(0, 5) };
+    var result = { caught: st.caught, missed: st.missed.slice(0, 5), ms: st.time };
     stop();
     cb.onFinish(result);
   }
@@ -310,8 +310,10 @@ var Catch = (function () {
     st.raf = requestAnimationFrame(frame);
   }
 
+  // Returns the time played if a game was still running, else 0.
   function stop() {
-    if (!st) return;
+    if (!st) return 0;
+    var ms = st.time;
     cancelAnimationFrame(st.raf);
     clearTimeout(st.timer);
     st = null;
@@ -322,6 +324,7 @@ var Catch = (function () {
     el.box.removeEventListener('compositionend', onInput);
     el.box.removeEventListener('blur', onBlur);
     el.box.blur();
+    return ms;
   }
 
   return { start: start, stop: stop };

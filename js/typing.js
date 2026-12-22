@@ -265,6 +265,15 @@ var Typing = (function () {
       { duration: 360, easing: 'ease-in-out' });
   }
 
+  // Practice time counts pauses only up to IDLE_MS (the child may have left).
+  var IDLE_MS = 10000;
+  function touch() {
+    var now = Date.now();
+    if (!st.t0) st.t0 = now;
+    else st.active += Math.min(now - st.last, IDLE_MS);
+    st.last = now;
+  }
+
   // One mistake per slip: not counted again until the value is good again.
   function countMistake(raw) {
     if (st.slip) return;
@@ -323,7 +332,7 @@ var Typing = (function () {
     var code = st.code, grew = raw.length >= st.value.length;
     st.code = '';
     st.value = raw;
-    if (!st.t0) st.t0 = Date.now();
+    touch();
     clearTimeout(st.timer);
     renderEcho();
     renderChars();
@@ -420,7 +429,7 @@ var Typing = (function () {
       return;
     }
 
-    if (!st.t0) st.t0 = Date.now();
+    touch();
     var want = nextChar();
     if (ch === want) {
       st.correct++;
@@ -478,6 +487,12 @@ var Typing = (function () {
     return 0;
   }
 
+  // What was practised, for the weak keys and the parents' corner.
+  function practised() {
+    return { ms: st.active, right: st.correct, wrong: st.wrong,
+      slips: st.slips, used: st.used }; // letters and marks (VnText.units) mistyped / typed right
+  }
+
   function finish() {
     var total = st.correct + st.wrong;
     var acc = total ? Math.round(100 * st.correct / total) : 0;
@@ -488,8 +503,7 @@ var Typing = (function () {
     var result = {
       lesson: st.lesson, accuracy: acc, stars: starsFor(acc),
       correct: st.correct, total: total, items: st.i,
-      perMinute: Math.round(st.correct / minutes), missed: missed,
-      slips: st.slips, used: st.used // letters and marks (VnText.units) mistyped / typed right
+      perMinute: Math.round(st.correct / minutes), missed: missed, practised: practised()
     };
     stop();
     cb.onFinish(result);
@@ -522,7 +536,7 @@ var Typing = (function () {
     if (caps || /[?!]/.test(keys)) chars.push('Shift');
     keys.toLowerCase().replace(/[?!]/g, function (c) { return SHIFTED[c]; }).split('').forEach(function (c) { if (chars.indexOf(c) < 0) chars.push(c); });
 
-    st = { lesson: lesson, draw: lesson.draw, limit: (lesson.minutes || 0) * 60000, tick: 0, items: items, lineOf: lineOf, caps: caps, i: 0, pos: 0, correct: 0, wrong: 0, errors: {}, slips: {}, used: {}, t0: 0, started: false,
+    st = { lesson: lesson, draw: lesson.draw, limit: (lesson.minutes || 0) * 60000, tick: 0, items: items, lineOf: lineOf, caps: caps, i: 0, pos: 0, correct: 0, wrong: 0, errors: {}, slips: {}, used: {}, t0: 0, last: 0, active: 0, started: false,
       // IME lessons: box value, real key since the last input event, mistake already counted
       ime: !!lesson.ime, scheme: scheme, value: '', code: '', slip: false, timer: 0 };
     buildKeyboard(chars);
@@ -551,7 +565,9 @@ var Typing = (function () {
     }
   }
 
+  // Returns what was practised if a lesson was still running, else null.
   function stop() {
+    var left = st && st.t0 ? practised() : null;
     document.removeEventListener('keydown', onKeyDown);
     document.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('focus', focusBox);
@@ -563,6 +579,7 @@ var Typing = (function () {
       el.box.removeEventListener('blur', onBoxBlur);
       el.box.blur();
     }
+    return left;
   }
 
   // For other games: key label and finger of a character, character of a key.
