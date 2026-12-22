@@ -194,6 +194,10 @@ var App = (function () {
     $('free-text').textContent = ok ? 'Từ ngẫu nhiên trong những phím con đã học. Con muốn luyện bao lâu?'
       : 'Con học xong bài đầu tiên rồi mình luyện nhé!';
     $('free-times').hidden = !ok;
+    $('free-times').querySelectorAll('button').forEach(function (b) {
+      var n = ok ? best(p, freeId(p, pool, b.dataset.min)) : 0;
+      b.innerHTML = b.dataset.min + ' phút' + (n ? '<small>🏆 ' + n + ' chữ</small>' : '');
+    });
     $('free-box').hidden = false;
   }
 
@@ -201,10 +205,43 @@ var App = (function () {
     var p = kid(), pool = freePool(p);
     $('free-box').hidden = true;
     play(p, {
-      free: true, minutes: minutes, title: 'Luyện ' + minutes + ' phút', ime: pool.ime,
+      free: true, minutes: minutes, bestId: freeId(p, pool, minutes), title: 'Luyện ' + minutes + ' phút', ime: pool.ime,
       intro: 'Cứ gõ thật đúng, không cần vội. Đồng hồ chạy khi con gõ phím đầu tiên.',
       text: pool.words.join(' '), draw: drawer(pool.words, weakUnits(p, pool.words))
     });
+  }
+
+  // ---------- rewards ----------
+  // Personal bests: p.best = { 'game-home': fruit, 'free-3': words, 'keys-3': key drills }.
+  function best(p, id) { return (p.best && p.best[id]) || 0; }
+  // Saves a new best. Returns the line to show ('' if there is nothing to say).
+  function record(p, id, n, unit) {
+    var old = best(p, id);
+    if (n > old) {
+      p.best = p.best || {};
+      p.best[id] = n;
+      save();
+      return old ? '🏆 Kỷ lục mới! Lần trước là ' + old + ' ' + unit + '.' : '🏆 Kỷ lục đầu tiên của con!';
+    }
+    return old ? '🏆 Kỷ lục của con: ' + old + ' ' + unit : '';
+  }
+  function freeId(p, pool, minutes) { return (pool.ime ? 'free-' : 'keys-') + minutes; }
+
+  // All stages done: the certificate is ready. Remembers the day it happened.
+  function certReady(p) {
+    if (!TYPING_STAGES.every(function (s) { return stageDone(p, s); })) return false;
+    if (!p.doneOn) { p.doneOn = Report.keyOf(new Date()); save(); }
+    return true;
+  }
+
+  function showCert() {
+    var p = kid(), d = p.doneOn.split('-');
+    $('cert-face').innerHTML = faceHtml(p.face);
+    $('cert-name').textContent = p.name;
+    $('cert-stars').textContent = '⭐ ' + totalStars(p) + ' ngôi sao';
+    $('cert-date').textContent = 'Ngày ' + +d[2] + ' tháng ' + +d[1] + ' năm ' + d[0];
+    show('screen-cert');
+    Sound.play('win');
   }
 
   // ---------- catch the fruit (end of a stage) ----------
@@ -237,6 +274,7 @@ var App = (function () {
       onFinish: function (r) {
         Report.add(p, r);
         save();
+        $('game-end-best').textContent = record(p, 'game-' + stage.id, r.caught, 'quả');
         $('game-end-count').textContent = r.caught;
         $('game-end-praise').textContent = (r.caught ? 'Giỏi lắm, ' : 'Mình thử lại nhé, ') + p.name + '!';
         $('game-end-missed').innerHTML = r.missed.length
@@ -389,6 +427,11 @@ var App = (function () {
     if (!p) return showProfiles();
     $('map-who').innerHTML = faceHtml(p.face) + ' ' + esc(p.name);
     $('map-stars').textContent = '⭐ ' + totalStars(p);
+    var streak = Report.streak(p);
+    $('map-streak').hidden = !streak.days;
+    $('map-streak').classList.toggle('wait', !streak.today);
+    $('map-streak').title = streak.today ? 'Hôm nay con đã luyện rồi!' : 'Hôm nay mình luyện một chút nhé!';
+    $('map-streak').innerHTML = '<span class="fire">🔥</span> ' + streak.days + ' ngày';
     var html = '';
     var hasNow = false; // only the first lesson without stars glows
     TYPING_STAGES.forEach(function (s, si) {
@@ -410,13 +453,19 @@ var App = (function () {
         if (s.game) {
           var ready = gameOpen(p, s);
           html += '<button class="lesson ' + (ready ? 'play' : 'lock') + '" data-game="' + si + '"' + (ready ? '' : ' disabled') + '>' +
-            '<div class="dot">' + (ready ? '🎮' : '🔒') + '</div><div class="t">Hứng quả</div></button>';
+            '<div class="dot">' + (ready ? '🎮' : '🔒') + '</div><div class="t">Hứng quả</div>' +
+            '<div class="s">' + (best(p, 'game-' + s.id) ? '🏆 ' + best(p, 'game-' + s.id) : '') + '</div></button>';
         }
         html += '</div>';
       }
       html += '</div>';
     });
+    var cert = certReady(p);
+    html += '<div class="stage cert-row"><span class="badge' + (cert ? ' got' : '') + '">📜</span><p><b>Giấy khen</b><br>' +
+      (cert ? 'Con đã xong cả ' + TYPING_STAGES.length + ' chặng!' : 'Xong cả ' + TYPING_STAGES.length + ' chặng là có giấy khen ghi tên con.') +
+      '</p>' + (cert ? '<button class="btn green" id="btn-cert">Xem giấy khen</button>' : '') + '</div>';
     $('stages').innerHTML = html;
+    if (cert) $('btn-cert').onclick = showCert;
     $('stages').querySelectorAll('.lesson:not([disabled])').forEach(function (b) {
       b.onclick = function () {
         Sound.play('click');
@@ -446,7 +495,7 @@ var App = (function () {
   }
 
   function showResult(r) {
-    var p = kid();
+    var p = kid(), hadCert = !!p.doneOn, wasToday = Report.streak(p).today;
     learn(p, r.practised);
     var free = r.lesson.free; // free practice: stars are shown, not saved
     var won = free ? { badge: null, next: null } : award(p, r.lesson, r.stars), next = won.next;
@@ -462,6 +511,13 @@ var App = (function () {
       : 'Không sai phím nào! 🎉';
     $('result-badge').hidden = !won.badge;
     $('result-badge-text').innerHTML = won.badge ? badgeHtml(won.badge) : '';
+
+    var news = [], streak = Report.streak(p);
+    // Accuracy first: a careless round sets no record.
+    if (free && r.stars) news.push(record(p, r.lesson.bestId, r.items, 'chữ'));
+    if (streak.today && !wasToday && streak.days > 1) news.push('🔥 Con đã luyện ' + streak.days + ' ngày rồi!');
+    if (certReady(p) && !hadCert) news.push('📜 Xong cả ' + TYPING_STAGES.length + ' chặng! Giấy khen đang chờ con ở cuối bản đồ.');
+    $('result-news').innerHTML = news.filter(Boolean).join('<br>');
 
     var canNext = r.stars >= 1 && next;
     $('btn-next').hidden = !canNext;
@@ -506,6 +562,8 @@ var App = (function () {
     $('free-times').querySelectorAll('button').forEach(function (b) {
       b.onclick = function () { Sound.play('click'); startFree(+b.dataset.min); };
     });
+    $('btn-cert-back').onclick = function () { Sound.play('click'); showMap(); };
+    $('btn-cert-print').onclick = function () { window.print(); };
     $('btn-game-back').onclick = function () { Sound.play('click'); showMap(); };
     $('game-map').onclick = function () { Sound.play('click'); showMap(); };
     $('btn-back').onclick = function () { Sound.play('click'); showMap(); };

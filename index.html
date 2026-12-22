@@ -52,6 +52,7 @@
     <button class="round" id="btn-home" title="Đổi bé">🏠</button>
     <span class="pill" id="map-who"></span>
     <button class="btn green right" id="btn-free">⏱️ Luyện tự do</button>
+    <span class="pill" id="map-streak" hidden></span>
     <span class="pill" id="map-stars"></span>
   </div>
   <div id="stages"></div>
@@ -110,6 +111,7 @@
       <div class="stat small"><b id="result-speed"></b>phím / phút</div>
     </div>
     <div class="missed" id="result-missed"></div>
+    <p class="news" id="result-news"></p>
     <div class="newbadge" id="result-badge" hidden><span id="result-badge-text"></span></div>
     <div class="actions">
       <button class="btn white" id="btn-map">🗺️ Bản đồ</button>
@@ -150,12 +152,31 @@
       <div class="basket-big">🧺</div>
       <p class="praise" id="game-end-praise"></p>
       <p class="free-text">Con hứng được <b id="game-end-count"></b> quả</p>
+      <p class="news" id="game-end-best"></p>
       <p class="missed" id="game-end-missed"></p>
       <p class="form-actions">
         <button class="btn white" id="game-map">🗺️ Bản đồ</button>
         <button class="btn green" id="game-again">🔁 Chơi lại</button>
       </p>
     </div>
+  </div>
+</section>
+
+<!-- 7. Certificate -->
+<section class="screen" id="screen-cert">
+  <div class="topbar">
+    <button class="round" id="btn-cert-back" title="Về bản đồ">⬅</button>
+    <span class="pill">Giấy khen</span>
+    <button class="btn green right" id="btn-cert-print">🖨️ In ra</button>
+  </div>
+  <div class="cert">
+    <p class="cert-game">⌨️ Gõ Phím Vui</p>
+    <h2>Giấy khen</h2>
+    <p>Tặng bé</p>
+    <div class="cert-kid"><span id="cert-face"></span> <b id="cert-name"></b></div>
+    <p>đã chăm chỉ học xong cả 5 chặng<br>tập gõ 10 ngón tiếng Việt</p>
+    <p class="cert-stars" id="cert-stars"></p>
+    <div class="cert-foot"><span id="cert-date"></span><span class="cert-sign">Bố mẹ ký tên</span></div>
   </div>
 </section>
 

@@ -4,7 +4,7 @@
 //   free practice only, for accuracy and speed.
 
 var Report = (function () {
-  var KEEP_DAYS = 120, SHOW_DAYS = 14;
+  var KEEP_DAYS = 400, SHOW_DAYS = 14;
 
   function two(n) { return ('0' + n).slice(-2); }
   function keyOf(d) { return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); }
@@ -43,6 +43,18 @@ var Report = (function () {
       out.push({ date: two(date.getDate()) + '/' + two(date.getMonth() + 1), today: !i, raw: d || null, n: d ? numbers(d) : null });
     }
     return out;
+  }
+
+  // Days practised in a row. One day off only pauses the streak, two end it.
+  // today: has the child practised today already?
+  var STREAK_MS = 30000; // a day counts from half a minute on
+  function streak(p) {
+    function ok(i) { var d = (p.days || {})[keyOf(daysAgo(i))]; return !!d && d.ms >= STREAK_MS; }
+    var today = ok(0), n = 0, off = 0;
+    for (var i = today ? 0 : 1; off < 2; i++) {
+      if (ok(i)) { n++; off = 0; } else off++;
+    }
+    return { days: n, today: today };
   }
 
   // ---------- charts ----------
@@ -151,5 +163,7 @@ var Report = (function () {
     });
   }
 
-  return { add: add, render: render };
+  return { add: add, render: render, streak: streak, keyOf: keyOf, daysAgo: daysAgo };
 })();
+
+if (typeof module !== 'undefined') module.exports = Report;

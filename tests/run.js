@@ -44,5 +44,18 @@ check('units', V.units('Trường').join(' '), 't r u ư o ơ dấu huyền n g'
  ['truong', 'trường', 'ư ơ dấu huyền'], ['laa', 'la', '']
 ].forEach(function (c) { check('slip ' + c.join('|'), V.slipUnits(c[0], c[1]).join(' '), c[2]); });
 
+// Streak: 'x' = practised, '.' = day off, last character = today.
+var Report = require('../js/report.js');
+[['', 0, false], ['x', 1, true], ['xxx', 3, true], ['xx.', 2, false], ['xx.x', 3, true], ['xx..', 2, false],
+ ['xx...', 0, false], ['xx..x', 1, true], ['x.x.x', 3, true]
+].forEach(function (c) {
+  var p = { days: {} };
+  c[0].split('').forEach(function (d, i) {
+    if (d === 'x') p.days[Report.keyOf(Report.daysAgo(c[0].length - 1 - i))] = { ms: 60000 };
+  });
+  var s = Report.streak(p);
+  check('streak ' + c[0], s.days + ' ' + s.today, c[1] + ' ' + c[2]);
+});
+
 console.log((count - fails) + '/' + count + ' passed');
 process.exitCode = fails ? 1 : 0;
