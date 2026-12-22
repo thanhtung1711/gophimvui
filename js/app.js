@@ -1,0 +1,288 @@
+// Shared UI: profiles, lesson map, result screen, sounds, saving progress.
+
+var Sound = (function () {
+  var ctx = null;
+  function tone(freq, at, dur, type, vol) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || 'sine';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.1, at);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    o.connect(g).connect(ctx.destination);
+    o.start(at);
+    o.stop(at + dur + 0.02);
+  }
+  function play(name) {
+    if (!name) return;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      var t = ctx.currentTime;
+      if (name === 'good') tone(880, t, 0.07, 'sine', 0.06);
+      else if (name === 'bad') tone(150, t, 0.18, 'triangle', 0.18);
+      else if (name === 'item') { tone(660, t, 0.08, 'sine', 0.08); tone(990, t + 0.07, 0.12, 'sine', 0.08); }
+      else if (name === 'win') [523, 659, 784, 1047].forEach(function (f, i) { tone(f, t + i * 0.13, 0.25, 'triangle', 0.12); });
+      else if (name === 'soft') [392, 330].forEach(function (f, i) { tone(f, t + i * 0.18, 0.3, 'sine', 0.1); });
+      else if (name === 'click') tone(520, t, 0.05, 'sine', 0.06);
+    } catch (e) { /* no audio: play silently */ }
+  }
+  return { play: play };
+})();
+
+var App = (function () {
+  var KEY = 'gophimvui.v1';
+  var FACES = ['🦊', '🐼', '🐯', '🐸', '🐙', '🦄', '🐢', '🐧', '🐶', '🐱', '🐰', '🦁'];
+  var data = load();
+  var newFace = FACES[0];
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+
+  // ---------- storage ----------
+  function load() {
+    try {
+      var d = JSON.parse(localStorage.getItem(KEY));
+      if (d && Array.isArray(d.profiles)) return d;
+    } catch (e) { /* broken data: start fresh */ }
+    return { profiles: [], current: null };
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(data)); }
+  function kid() {
+    return data.profiles.filter(function (p) { return p.id === data.current; })[0] || null;
+  }
+
+  // ---------- lessons ----------
+  function allLessons() {
+    var list = [];
+    TYPING_STAGES.forEach(function (s) { s.lessons.forEach(function (l) { list.push(l); }); });
+    return list;
+  }
+  function starsOf(p, lessonId) { return (p.stars && p.stars[lessonId]) || 0; }
+  function isUnlocked(p, lesson) {
+    var list = allLessons(), i = list.indexOf(lesson);
+    return i === 0 || starsOf(p, list[i - 1].id) >= 1;
+  }
+  function totalStars(p) {
+    return Object.keys(p.stars || {}).reduce(function (n, k) { return n + p.stars[k]; }, 0);
+  }
+  function stageDone(p, stage) {
+    return stage.lessons.length > 0 && stage.lessons.every(function (l) { return starsOf(p, l.id) >= 1; });
+  }
+  function stars(n) {
+    var html = '';
+    for (var i = 0; i < 3; i++) html += '<span class="star' + (i < n ? '' : ' off') + '">⭐</span>';
+    return html;
+  }
+
+  // ---------- screens ----------
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(function (s) { s.classList.toggle('on', s.id === id); });
+  }
+
+  var SCHEMES = [[null, 'Tự nhận ra'], ['telex', 'Telex'], ['vni', 'VNI']];
+  var SCHEME_NAME = { telex: 'Telex', vni: 'VNI' };
+  var editing = null;   // profile being edited, null = adding a new kid
+  var formScheme = null;
+
+  function showProfiles() {
+    Typing.stop();
+    var html = data.profiles.map(function (p) {
+      return '<div class="kid-wrap"><button class="kid" data-id="' + p.id + '"><div class="face">' + p.face + '</div>' +
+        '<div class="name">' + esc(p.name) + '</div><div class="meta">' +
+        (p.scheme ? SCHEME_NAME[p.scheme] + ' · ' : '') + '⭐ ' + totalStars(p) + '</div></button>' +
+        '<button class="kid-edit" data-edit="' + p.id + '" title="Sửa thông tin bé">✏️</button></div>';
+    }).join('');
+    html += '<button class="kid add" id="add-kid"><div class="face">➕</div><div class="name">Thêm bé</div></button>';
+    $('kids').innerHTML = html;
+    $('kids').querySelectorAll('.kid[data-id]').forEach(function (b) {
+      b.onclick = function () { Sound.play('click'); data.current = b.dataset.id; save(); showMap(); };
+    });
+    $('kids').querySelectorAll('[data-edit]').forEach(function (b) {
+      b.onclick = function () { Sound.play('click'); openForm(findKid(b.dataset.edit)); };
+    });
+    $('add-kid').onclick = function () { Sound.play('click'); openForm(null); };
+    $('add-form').hidden = true;
+    if (!data.profiles.length) openForm(null);
+    show('screen-profiles');
+  }
+
+  function findKid(id) {
+    return data.profiles.filter(function (p) { return p.id === id; })[0] || null;
+  }
+
+  // Add form (p = null) or edit form (p = profile).
+  function openForm(p) {
+    editing = p;
+    newFace = p ? p.face : FACES[0];
+    formScheme = p ? p.scheme : null;
+    $('form-title').textContent = p ? 'Sửa thông tin bé' : 'Thêm bé mới';
+    $('kid-name').value = p ? p.name : '';
+    $('scheme-row').hidden = !p;
+    $('delete-zone').hidden = !p;
+    $('delete-confirm').hidden = true;
+    $('btn-delete').hidden = false;
+    $('btn-cancel').hidden = !data.profiles.length;
+    $('btn-save').textContent = p ? 'Lưu ✔' : 'Xong ✔';
+    renderFaces();
+    renderSchemes();
+    $('add-form').hidden = false;
+    $('kid-name').focus();
+  }
+
+  function renderFaces() {
+    $('faces').innerHTML = FACES.map(function (f) {
+      return '<button type="button" class="' + (f === newFace ? 'on' : '') + '">' + f + '</button>';
+    }).join('');
+    $('faces').querySelectorAll('button').forEach(function (b) {
+      b.onclick = function () { Sound.play('click'); newFace = b.textContent; renderFaces(); };
+    });
+  }
+
+  function renderSchemes() {
+    $('schemes').innerHTML = SCHEMES.map(function (sc, i) {
+      return '<button type="button" data-i="' + i + '" class="' + (sc[0] === formScheme ? 'on' : '') + '">' + sc[1] + '</button>';
+    }).join('');
+    $('schemes').querySelectorAll('button').forEach(function (b) {
+      b.onclick = function () { Sound.play('click'); formScheme = SCHEMES[b.dataset.i][0]; renderSchemes(); };
+    });
+  }
+
+  function saveKid(e) {
+    e.preventDefault();
+    var name = $('kid-name').value.trim().slice(0, 14);
+    if (!name) { $('kid-name').focus(); return; }
+    if (editing) {
+      editing.name = name;
+      editing.face = newFace;
+      editing.scheme = formScheme;
+      save();
+      Sound.play('item');
+      showProfiles();
+      return;
+    }
+    var p = { id: 'k' + Date.now(), name: name, face: newFace, scheme: null, stars: {} };
+    data.profiles.push(p);
+    data.current = p.id;
+    save();
+    Sound.play('item');
+    showMap();
+  }
+
+  function deleteKid() {
+    data.profiles = data.profiles.filter(function (p) { return p !== editing; });
+    if (data.current === editing.id) data.current = null;
+    editing = null;
+    save();
+    Sound.play('soft');
+    showProfiles();
+  }
+
+  function showMap() {
+    Typing.stop();
+    var p = kid();
+    if (!p) return showProfiles();
+    $('map-who').textContent = p.face + ' ' + p.name;
+    $('map-stars').textContent = '⭐ ' + totalStars(p);
+    var html = '';
+    TYPING_STAGES.forEach(function (s, si) {
+      var soon = !s.lessons.length;
+      html += '<div class="stage' + (soon ? ' locked' : '') + '"><h2>' +
+        '<span class="badge' + (stageDone(p, s) ? ' got' : '') + '">' + s.icon + '</span>' +
+        'Chặng ' + (si + 1) + ': ' + esc(s.name) + ' <small>' + esc(s.sub) + (soon ? ' · sắp có' : '') + '</small></h2>';
+      if (!soon) {
+        html += '<div class="lessons">';
+        s.lessons.forEach(function (l) {
+          var n = starsOf(p, l.id), open = isUnlocked(p, l);
+          var cls = !open ? 'lock' : (n ? 'done' : 'now');
+          html += '<button class="lesson ' + cls + '" data-id="' + l.id + '"' + (open ? '' : ' disabled') + '>' +
+            '<div class="dot">' + (open ? esc(l.label) : '🔒') + '</div>' +
+            '<div class="t">' + esc(l.title) + '</div>' +
+            '<div class="s">' + (open ? stars(n) : '') + '</div></button>';
+        });
+        html += '</div>';
+      }
+      html += '</div>';
+    });
+    $('stages').innerHTML = html;
+    $('stages').querySelectorAll('.lesson:not([disabled])').forEach(function (b) {
+      b.onclick = function () { Sound.play('click'); startLesson(b.dataset.id); };
+    });
+    show('screen-map');
+    var now = $('stages').querySelector('.lesson.now');
+    if (now) now.scrollIntoView({ block: 'center' });
+  }
+
+  function startLesson(id) {
+    var lesson = allLessons().filter(function (l) { return l.id === id; })[0];
+    var p = kid();
+    $('practice-title').textContent = lesson.title;
+    $('practice-who').textContent = p.face + ' ' + p.name;
+    show('screen-practice');
+    if (document.activeElement) document.activeElement.blur();
+    Typing.start(lesson, { onFinish: showResult, onSound: Sound.play });
+  }
+
+  function showResult(r) {
+    var p = kid();
+    var stage = TYPING_STAGES.filter(function (s) { return s.lessons.indexOf(r.lesson) >= 0; })[0];
+    var hadBadge = stageDone(p, stage);
+    if (r.stars > starsOf(p, r.lesson.id)) p.stars[r.lesson.id] = r.stars;
+    save();
+    var newBadge = !hadBadge && stageDone(p, stage);
+
+    var praise = ['Mình tập lại nhé!', 'Khá lắm', 'Giỏi lắm', 'Tuyệt vời'][r.stars];
+    $('result-stars').innerHTML = stars(r.stars);
+    $('result-praise').textContent = praise + (r.stars ? ', ' + p.name + '!' : '');
+    $('result-acc').textContent = r.accuracy + '%';
+    $('result-count').textContent = r.items;
+    $('result-speed').textContent = r.perMinute;
+    $('result-missed').innerHTML = r.missed.length
+      ? 'Tập thêm chút nữa: ' + r.missed.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('')
+      : 'Không sai phím nào! 🎉';
+    $('result-badge').hidden = !newBadge;
+    $('result-badge-text').innerHTML = '<span class="ico">' + stage.icon + '</span><br>Huy hiệu mới: <b>' + esc(stage.name) + '</b>';
+
+    var list = allLessons(), next = list[list.indexOf(r.lesson) + 1];
+    var canNext = r.stars >= 1 && next;
+    $('btn-next').hidden = !canNext;
+    $('btn-replay').className = 'btn ' + (canNext ? 'white' : 'green');
+    $('btn-replay').onclick = function () { startLesson(r.lesson.id); };
+    $('btn-next').onclick = function () { startLesson(next.id); };
+    $('result-tip').textContent = canNext ? 'Bấm Enter để học bài tiếp' : 'Bấm Enter để chơi lại';
+    show('screen-result');
+    Sound.play(r.stars ? 'win' : 'soft');
+  }
+
+  // Enter on the result screen = the main button.
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || !$('screen-result').classList.contains('on')) return;
+    e.preventDefault();
+    ($('btn-next').hidden ? $('btn-replay') : $('btn-next')).click();
+  });
+
+  function init() {
+    $('kid-form').onsubmit = saveKid;
+    $('add-form').onclick = function (e) { if (e.target === this && data.profiles.length) this.hidden = true; };
+    $('btn-cancel').onclick = function () { Sound.play('click'); $('add-form').hidden = true; };
+    $('btn-delete').onclick = function () {
+      Sound.play('click');
+      $('delete-name').textContent = editing.name;
+      $('btn-delete').hidden = true;
+      $('delete-confirm').hidden = false;
+      $('delete-confirm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+    $('btn-delete-no').onclick = function () {
+      Sound.play('click');
+      $('delete-confirm').hidden = true;
+      $('btn-delete').hidden = false;
+    };
+    $('btn-delete-yes').onclick = deleteKid;
+    $('btn-home').onclick = function () { Sound.play('click'); showProfiles(); };
+    $('btn-back').onclick = function () { Sound.play('click'); showMap(); };
+    $('btn-map').onclick = function () { Sound.play('click'); showMap(); };
+    showProfiles();
+  }
+
+  return { init: init };
+})();
+
+App.init();
