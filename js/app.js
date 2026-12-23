@@ -483,13 +483,29 @@ var App = (function () {
     play(p, allLessons(p).filter(function (l) { return l.id === id; })[0]);
   }
 
+  // The 3D friend (js/buddy3d.js) moves into `id` and greets with `mood`.
+  // Computers that cannot show 3D keep the box hidden.
+  function showBuddy(id, mood) {
+    Buddy3D.mount($(id)).then(function (ready) {
+      $(id).classList.toggle('on', ready);
+      if (ready) Buddy3D.react(mood);
+    });
+  }
+  // The buddy's reaction to each typing sound; single right keys get none, to keep eyes on the words.
+  var BUDDY_MOODS = { item: 'cheer', bad: 'shake' };
+
   function play(p, lesson) {
     $('practice-title').textContent = lesson.title;
     $('practice-who').innerHTML = faceHtml(p.face) + ' ' + esc(p.name);
     show('screen-practice');
+    showBuddy('practice-buddy', 'wave');
     if (document.activeElement) document.activeElement.blur();
     Typing.start(lesson, p.scheme, {
-      onFinish: showResult, onSound: Sound.play,
+      onFinish: showResult,
+      onSound: function (name) {
+        Sound.play(name);
+        if (BUDDY_MOODS[name]) Buddy3D.react(BUDDY_MOODS[name]);
+      },
       onScheme: function (scheme) { p.scheme = scheme; save(); }
     });
   }
@@ -526,6 +542,7 @@ var App = (function () {
     $('btn-next').onclick = function () { startLesson(next.id); };
     $('result-tip').textContent = canNext ? 'Bấm Enter để học bài tiếp' : 'Bấm Enter để chơi lại';
     show('screen-result');
+    showBuddy('result-buddy', r.stars ? 'happy' : 'nod');
     Sound.play(r.stars ? 'win' : 'soft');
   }
 
